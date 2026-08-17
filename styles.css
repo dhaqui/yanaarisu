@@ -1,0 +1,251 @@
+:root {
+  color-scheme: light;
+  --ink: #050505;
+  --paper: #ffffff;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: var(--paper);
+  color: var(--ink);
+  font-family:
+    ui-serif,
+    "Hiragino Mincho ProN",
+    "Yu Mincho",
+    Georgia,
+    serif;
+}
+
+button,
+canvas {
+  -webkit-tap-highlight-color: transparent;
+}
+
+#game-shell {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+
+#game-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  display: block;
+  cursor: crosshair;
+  image-rendering: pixelated;
+  transform: scale(1.002);
+  transform-origin: center;
+}
+
+#game-shell::after {
+  content: none;
+}
+
+.mist {
+  display: none;
+}
+
+.mist-a {
+  animation: drift-a 19s linear infinite;
+}
+
+.mist-b {
+  opacity: 0.16;
+  transform: rotate(-9deg);
+  animation: drift-b 27s linear infinite;
+}
+
+#hud {
+  position: absolute;
+  left: clamp(0.75rem, 2vw, 1.35rem);
+  top: clamp(0.75rem, 2vw, 1.35rem);
+  z-index: 3;
+  width: min(20rem, calc(100vw - 1.5rem));
+  padding: 0.7rem 0.82rem;
+  border: 1px solid rgba(238, 243, 222, 0.18);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: none;
+  text-shadow: none;
+  pointer-events: none;
+}
+
+.hud-title {
+  margin-bottom: 0.12rem;
+  color: #000;
+  font-size: 0.92rem;
+  letter-spacing: 0;
+}
+
+#memory-count,
+#place-name {
+  display: inline-block;
+  margin-right: 0.72rem;
+  color: #000;
+  font-size: 0.78rem;
+}
+
+#dream-line {
+  min-height: 1.15rem;
+  margin-top: 0.4rem;
+  color: #000;
+  font-size: 0.84rem;
+  line-height: 1.55;
+}
+
+#mode-controls {
+  position: absolute;
+  top: clamp(0.75rem, 2vw, 1.35rem);
+  right: clamp(0.75rem, 2vw, 1.35rem);
+  z-index: 5;
+  display: grid;
+  width: min(11.6rem, calc(100vw - 1.5rem));
+  gap: 0.26rem;
+}
+
+.control-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border: 1px solid #000;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.control-row button {
+  width: 100%;
+  min-width: 0;
+  height: 1.78rem;
+  padding: 0 0.24rem;
+  border: 0;
+  border-radius: 0;
+  background: #fff;
+  color: #000;
+  font: 0.68rem/1 ui-serif, "Hiragino Mincho ProN", "Yu Mincho", Georgia, serif;
+  letter-spacing: 0;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.control-row button + button {
+  border-left: 1px solid #000;
+}
+
+.control-row button[aria-pressed="true"] {
+  background: #000;
+  color: #fff;
+}
+
+.control-row button:focus-visible {
+  outline: 2px solid #000;
+  outline-offset: -3px;
+}
+
+#touch-controls {
+  position: absolute;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 4;
+  display: none;
+  grid-template-columns: repeat(3, 3.2rem);
+  grid-template-rows: repeat(3, 3.2rem);
+  gap: 0.25rem;
+}
+
+#touch-controls button {
+  width: 3.2rem;
+  height: 3.2rem;
+  border: 1px solid rgba(238, 243, 222, 0.22);
+  border-radius: 8px;
+  background: #fff;
+  color: #000;
+  font-size: 1.05rem;
+}
+
+#touch-controls button:active,
+#touch-controls button.active {
+  background: rgba(209, 154, 85, 0.34);
+  color: #000;
+}
+
+#touch-controls [data-dir="up"] {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+#touch-controls [data-dir="left"] {
+  grid-column: 1;
+  grid-row: 2;
+}
+
+#touch-controls [data-dir="right"] {
+  grid-column: 3;
+  grid-row: 2;
+}
+
+#touch-controls [data-dir="down"] {
+  grid-column: 2;
+  grid-row: 3;
+}
+
+@media (pointer: coarse) {
+  #touch-controls {
+    display: grid;
+  }
+}
+
+@media (max-width: 620px) {
+  #hud {
+    width: min(17rem, calc(100vw - 1.5rem));
+    padding: 0.62rem 0.7rem;
+  }
+
+  .hud-title {
+    font-size: 0.84rem;
+  }
+
+  #dream-line {
+    font-size: 0.76rem;
+  }
+
+  #mode-controls {
+    top: 6.9rem;
+    width: min(10.6rem, calc(100vw - 1.5rem));
+    gap: 0.22rem;
+  }
+
+  .control-row button {
+    height: 1.68rem;
+    padding: 0 0.18rem;
+    font-size: 0.64rem;
+  }
+
+}
+
+@keyframes drift-a {
+  from {
+    transform: translate3d(-2%, 0, 0) rotate(4deg);
+  }
+  to {
+    transform: translate3d(7%, 2%, 0) rotate(4deg);
+  }
+}
+
+@keyframes drift-b {
+  from {
+    transform: translate3d(5%, -2%, 0) rotate(-9deg);
+  }
+  to {
+    transform: translate3d(-6%, 1%, 0) rotate(-9deg);
+  }
+}

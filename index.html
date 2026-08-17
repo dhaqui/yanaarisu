@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>影の湯宿 ヤナアリスの森</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./styles.css?v=mode-ui-lang-1" />
+  </head>
+  <body>
+    <main id="game-shell" aria-label="影の湯宿 ヤナアリスの森">
+      <canvas id="game-canvas"></canvas>
+      <div class="mist mist-a"></div>
+      <div class="mist mist-b"></div>
+      <section id="hud" aria-live="polite">
+        <div class="hud-title">影の湯宿 ヤナアリスの森</div>
+        <div id="memory-count">夢片 0 / 6</div>
+        <div id="place-name">ヤナアリスの森</div>
+        <div id="dream-line"></div>
+      </section>
+      <div id="mode-controls" aria-label="表示モード">
+        <div class="control-row" role="group" aria-label="視点">
+          <button type="button" data-projection-mode="perspective" aria-pressed="true">透視</button>
+          <button type="button" data-projection-mode="axonometric" aria-pressed="false">軸測</button>
+        </div>
+        <div class="control-row" role="group" aria-label="色">
+          <button type="button" data-color-mode="color" aria-pressed="true">カラー</button>
+          <button type="button" data-color-mode="mono" aria-pressed="false">白黒</button>
+        </div>
+        <div class="control-row" role="group" aria-label="言語">
+          <button type="button" data-language-mode="ja" aria-pressed="true">日本語</button>
+          <button type="button" data-language-mode="en" aria-pressed="false">EN</button>
+        </div>
+        <div class="control-row" role="group" aria-label="歩行">
+          <button type="button" data-auto-mode="manual" aria-pressed="false">手動</button>
+          <button type="button" data-auto-mode="auto" aria-pressed="true">自動</button>
+        </div>
+      </div>
+      <nav id="touch-controls" aria-label="移動">
+        <button type="button" data-dir="up" aria-label="上">▲</button>
+        <button type="button" data-dir="left" aria-label="左">◀</button>
+        <button type="button" data-dir="right" aria-label="右">▶</button>
+        <button type="button" data-dir="down" aria-label="下">▼</button>
+      </nav>
+    </main>
+    <script src="./game.js?v=mode-ui-lang-1"></script>
+  </body>
+</html>
