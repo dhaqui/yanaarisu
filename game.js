@@ -9,6 +9,7 @@
   const projectionButtons = Array.from(document.querySelectorAll("[data-projection-mode]"));
   const colorButtons = Array.from(document.querySelectorAll("[data-color-mode]"));
   const languageButtons = Array.from(document.querySelectorAll("[data-language-mode]"));
+  const stageButtons = Array.from(document.querySelectorAll("[data-stage-mode]"));
   const autoButtons = Array.from(document.querySelectorAll("[data-auto-mode]"));
   const figureStudyPanel = document.getElementById("figure-study-panel");
   const touchControls = document.getElementById("touch-controls");
@@ -24,6 +25,10 @@
   const LAOCOON = { x: 92, z: 218 };
   const INN = { x: 370, z: -250 };
   const POND = { x: -610, z: 390, rx: 154, rz: 82 };
+  const SEA_COAST_U = -80;
+  const SEA_BEACH_WIDTH = 840;
+  const SEA_HILL_START = 1050;
+  const SEA_STAGE_TILT = 0.74;
   const ACTIVE_FIGURE_VARIANT = 5;
   const SHOW_FIGURE_STUDY_PANEL = false;
   const FIGURE_VARIANTS = [
@@ -46,9 +51,6 @@
   const PLAYER_WORLD_SPEED = 210;
   const PLAYER_INTERIOR_SPEED = 170;
   const PROCEDURAL_TREE_CELL = 108;
-  const IMPRESSIONIST_ECHO_ALPHA = 0.26;
-  const IMPRESSIONIST_MARK_ALPHA = 0.32;
-  const IMPRESSIONIST_MARK_LIMIT = 3200;
   const TARGET_FRAME_MS = 1000 / 30;
   const PLAYER_SIT_DELAY = 4.2;
   const CAD_BLUE_INK = 0;
@@ -62,6 +64,13 @@
   const STONE_LINE_INK = [70, 67, 61];
   const WATER_INK = [174, 218, 226];
   const WATER_FLOW_INK = [50, 132, 178];
+  const SEA_WATER_INK = [122, 188, 207];
+  const SEA_DEEP_INK = [58, 118, 157];
+  const SEA_FOAM_INK = [238, 243, 220];
+  const SEA_SAND_INK = [218, 196, 139];
+  const SEA_SAND_LINE_INK = [143, 124, 83];
+  const SEA_HILL_INK = [96, 137, 69];
+  const SEA_HILL_LINE_INK = [55, 88, 47];
   const BRIDGE_DECK_INK = [166, 141, 103];
   const BRIDGE_LINE_INK = [70, 55, 40];
   const INN_WALL_INK = [214, 190, 154];
@@ -89,17 +98,20 @@
   const I18N = {
     ja: {
       title: "影の湯宿 ヤナアリスの森",
+      seaTitle: "Yanaarisuの海",
       memoryLabel: "夢片",
       controls: {
         projection: { perspective: "透視", axonometric: "軸測" },
         color: { color: "カラー", mono: "白黒" },
         language: { ja: "日本語", en: "EN" },
+        stage: { forest: "森", sea: "海" },
         walk: { manual: "手動", auto: "自動" },
       },
       aria: {
         projection: "視点",
         color: "色",
         language: "言語",
+        stage: "ステージ",
         walk: "歩行",
       },
       places: {
@@ -112,27 +124,36 @@
         "石橋": "石橋",
         "石と橋": "石と橋",
         "内湯": "内湯",
+        "Yanaarisuの海": "Yanaarisuの海",
+        "浜辺": "浜辺",
+        "Yanaarisuの丘": "Yanaarisuの丘",
+        "潮だまり": "潮だまり",
       },
       lines: {
         autoOn: "影は、行き先を決めないまま歩きはじめる。",
         autoOff: "影は、足元の草を見て立ち止まる。",
         innEnter: "戸が開いた気配だけがして、影は宿の中へすべり込む。",
         innExit: "暖簾を抜けると、外の霧が一枚増えている。",
+        stageForest: "影は、湿った森の方へ戻る。",
+        stageSea: "影は、斜め左にひらけた海の音を聞く。",
       },
     },
     en: {
       title: "Shadow Inn: Yanaarisu Forest",
+      seaTitle: "Yanaarisu Sea",
       memoryLabel: "Fragments",
       controls: {
         projection: { perspective: "Persp", axonometric: "Axon" },
         color: { color: "Color", mono: "Mono" },
         language: { ja: "JP", en: "English" },
+        stage: { forest: "Forest", sea: "Sea" },
         walk: { manual: "Manual", auto: "Auto" },
       },
       aria: {
         projection: "View",
         color: "Color",
         language: "Language",
+        stage: "Stage",
         walk: "Walking",
       },
       places: {
@@ -145,12 +166,18 @@
         "石橋": "Stone Bridge",
         "石と橋": "Stones and Bridge",
         "内湯": "Inner Bath",
+        "Yanaarisuの海": "Yanaarisu Sea",
+        "浜辺": "Beach",
+        "Yanaarisuの丘": "Yanaarisu Hill",
+        "潮だまり": "Tide Pool",
       },
       lines: {
         autoOn: "The shadow begins walking without deciding where to go.",
         autoOff: "The shadow stops and looks down at the grass.",
         innEnter: "Only the feeling of a door opening remains as the shadow slips into the inn.",
         innExit: "Passing through the curtain, the mist outside seems to have gained another layer.",
+        stageForest: "The shadow returns toward the damp forest.",
+        stageSea: "The shadow listens to the sea opening on the diagonal left.",
       },
     },
   };
@@ -169,13 +196,12 @@
   let projectionMode = "perspective";
   let colorMode = "color";
   let languageMode = "ja";
+  let stageMode = "forest";
   let cadImage = null;
   let cadPixels = null;
   let cadPixelView = null;
   let cadW = 0;
   let cadH = 0;
-  let cadFrameSalt = 0;
-  let cadImpressionMarks = [];
   let figureStudyLabels = [];
   const figureStudyCanvases = [];
 
@@ -198,6 +224,11 @@
     steps: 0,
     idleTime: 0,
     sitting: false,
+  };
+
+  const stagePositions = {
+    forest: { x: player.x, z: player.z, facing: player.facing },
+    sea: { x: seaPoint(310, 95).x, z: seaPoint(310, 95).z, facing: -0.35 },
   };
 
   const camera = {
@@ -295,6 +326,17 @@
       collected: false,
     },
     {
+      id: "sea",
+      stage: "sea",
+      x: seaPoint(96, -180).x,
+      z: seaPoint(96, -180).z,
+      place: "潮だまり",
+      text: "潮だまりの底で、空が小さく割れている。",
+      placeEn: "Tide Pool",
+      textEn: "At the bottom of the tide pool, the sky is cracked into a small piece.",
+      collected: false,
+    },
+    {
       id: "bath",
       interior: true,
       x: 112,
@@ -349,21 +391,6 @@
         phase: rng() * Math.PI * 2,
         kind: rng() > 0.68 ? "cedar" : "broadleaf",
         widthScale: randRange(1.18, 2.35),
-      });
-    }
-
-    for (let i = 0; i < 14500; i += 1) {
-      const x = randRange(-WORLD_SPAWN, WORLD_SPAWN);
-      const z = randRange(-WORLD_SPAWN, WORLD_SPAWN);
-      if (isRiver(x, z, -8) || distance(x, z, INN.x, INN.z) < 95) continue;
-      grass.push({
-        x,
-        z,
-        size: randRange(9, 34),
-        phase: rng() * Math.PI * 2,
-        flower: rng() > 0.78,
-        tint: rng(),
-        form: rng(),
       });
     }
 
@@ -496,6 +523,11 @@
         toggleLanguageMode();
         return;
       }
+      if (key === "g") {
+        event.preventDefault();
+        toggleStageMode();
+        return;
+      }
       const mapped = mapKey(key);
       if (!mapped) return;
       event.preventDefault();
@@ -528,6 +560,13 @@
     for (const button of languageButtons) {
       button.addEventListener("click", () => {
         setLanguageMode(button.dataset.languageMode);
+        canvas.focus();
+      });
+    }
+
+    for (const button of stageButtons) {
+      button.addEventListener("click", () => {
+        setStageMode(button.dataset.stageMode);
         canvas.focus();
       });
     }
@@ -603,6 +642,10 @@
     setLanguageMode(languageMode === "ja" ? "en" : "ja");
   }
 
+  function toggleStageMode() {
+    setStageMode(stageMode === "forest" ? "sea" : "forest");
+  }
+
   function toggleAutoWalk() {
     setAutoWalk(!autoWalk.enabled);
   }
@@ -636,6 +679,34 @@
     updateHudText();
   }
 
+  function setStageMode(nextMode) {
+    if (nextMode !== "forest" && nextMode !== "sea") return;
+    if (stageMode === nextMode) {
+      updateModeControls();
+      return;
+    }
+    if (mode === "world") {
+      stagePositions[stageMode] = { x: player.x, z: player.z, facing: player.facing };
+    }
+    stageMode = nextMode;
+    mode = "world";
+    const saved = stagePositions[stageMode];
+    player.x = saved.x;
+    player.z = saved.z;
+    player.facing = saved.facing;
+    player.vx = 0;
+    player.vz = 0;
+    player.idleTime = 0;
+    player.sitting = false;
+    camera.x = player.x;
+    camera.z = player.z;
+    currentPlace = stageMode === "sea" ? "Yanaarisuの丘" : "ヤナアリスの森";
+    resetAutoWalkTarget();
+    showLine(localizedLine(stageMode === "sea" ? "stageSea" : "stageForest"));
+    updateModeControls();
+    updateHudText();
+  }
+
   function setAutoWalk(enabled, announce = true) {
     if (autoWalk.enabled === enabled) {
       updateModeControls();
@@ -657,13 +728,15 @@
 
   function updateModeControls() {
     const copy = I18N[languageMode] || I18N.ja;
+    const title = stageMode === "sea" ? copy.seaTitle : copy.title;
     document.documentElement.lang = languageMode;
-    document.title = copy.title;
+    document.title = title;
     updateSegmentButtons(projectionButtons, "projectionMode", projectionMode, copy.controls.projection, copy.aria.projection);
     updateSegmentButtons(colorButtons, "colorMode", colorMode, copy.controls.color, copy.aria.color);
     updateSegmentButtons(languageButtons, "languageMode", languageMode, copy.controls.language, copy.aria.language);
+    updateSegmentButtons(stageButtons, "stageMode", stageMode, copy.controls.stage, copy.aria.stage);
     updateSegmentButtons(autoButtons, "autoMode", autoWalk.enabled ? "auto" : "manual", copy.controls.walk, copy.aria.walk);
-    if (gameShell) gameShell.setAttribute("aria-label", copy.title);
+    if (gameShell) gameShell.setAttribute("aria-label", title);
   }
 
   function updateSegmentButtons(buttons, dataKey, activeValue, labels, ariaName) {
@@ -678,7 +751,8 @@
 
   function updateHudText() {
     const copy = I18N[languageMode] || I18N.ja;
-    if (hudTitleEl) hudTitleEl.textContent = copy.title;
+    const title = stageMode === "sea" ? copy.seaTitle : copy.title;
+    if (hudTitleEl) hudTitleEl.textContent = title;
     if (memoryCountEl) {
       memoryCountEl.textContent = `${copy.memoryLabel} ${memories.filter((m) => m.collected).length} / ${memories.length}`;
     }
@@ -746,7 +820,7 @@
       updateWorldPlayer(dt);
       camera.x = lerp(camera.x, player.x, 1 - Math.pow(0.001, dt));
       camera.z = lerp(camera.z, player.z, 1 - Math.pow(0.001, dt));
-      maybeEnterInn();
+      if (stageMode === "forest") maybeEnterInn();
       updatePlacesAndMemories();
     } else {
       updateInteriorPlayer(dt);
@@ -862,6 +936,7 @@
   }
 
   function updateShadowSpeech(dt) {
+    if (stageMode !== "forest") return;
     for (const spirit of shadows) {
       if (spirit.speechTimer > 0) {
         spirit.speechTimer -= dt;
@@ -1018,6 +1093,10 @@
   }
 
   function chooseAutoWorldTarget() {
+    if (stageMode === "sea") {
+      chooseAutoSeaTarget();
+      return;
+    }
     const anchors = [
       { x: LAOCOON.x + randRange(-56, 56), z: LAOCOON.z + randRange(56, 132) },
       { x: riverX(BRIDGE_Z) - BRIDGE_HALF_LENGTH + 38, z: BRIDGE_Z + randRange(-18, 18) },
@@ -1051,6 +1130,7 @@
   }
 
   function validAutoWorldTarget(x, z, playerSide) {
+    if (stageMode === "sea") return validAutoSeaTarget(x, z);
     if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
     if (distance(player.x, player.z, x, z) < 120) return false;
     if (blockedWorld(x, z)) return false;
@@ -1061,6 +1141,27 @@
     const midZ = (player.z + z) * 0.5;
     if (blockedWorld(midX, midZ) || (isRiver(midX, midZ, 6) && !onBridge(midX, midZ))) return false;
     return true;
+  }
+
+  function chooseAutoSeaTarget() {
+    const playerV = seaV(player.x, player.z);
+    for (let tries = 0; tries < 68; tries += 1) {
+      const v = playerV + randRange(-1450, 1450);
+      const offset = tries < 18 ? randRange(48, 280) : randRange(70, 1420);
+      const p = seaPoint(offset, v);
+      if (!validAutoSeaTarget(p.x, p.z)) continue;
+      setAutoTarget("world", p.x, p.z, randRange(5.2, 13.5));
+      return;
+    }
+    const fallback = seaPoint(320, playerV + randRange(-380, 380));
+    setAutoTarget("world", fallback.x, fallback.z, randRange(3.2, 6.2));
+  }
+
+  function validAutoSeaTarget(x, z) {
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
+    if (distance(player.x, player.z, x, z) < 110) return false;
+    const d = seaDistance(x, z);
+    return d > 18 && d < 1580;
   }
 
   function chooseAutoInteriorTarget() {
@@ -1098,6 +1199,7 @@
   }
 
   function maybeEnterInn() {
+    if (stageMode !== "forest") return;
     const doorX = INN.x - 8;
     const doorZ = INN.z + 126;
     if (distance(player.x, player.z, doorX, doorZ) < 42 && player.vz < -4) {
@@ -1113,6 +1215,10 @@
   }
 
   function updatePlacesAndMemories() {
+    if (stageMode === "sea") {
+      updateSeaPlacesAndMemories();
+      return;
+    }
     let nearest = { d: Infinity, name: "ヤナアリスの森" };
     const places = [
       { x: riverX(player.z), z: player.z, name: "逆流する川" },
@@ -1128,9 +1234,22 @@
     currentPlace = nearest.d < 185 ? nearest.name : "ヤナアリスの森";
 
     for (const memory of memories) {
-      if (memory.interior || memory.collected) continue;
+      if (memory.interior || memory.collected || memoryStage(memory) !== stageMode) continue;
       const radius = memory.id === "inn" ? 64 : 56;
       if (distance(player.x, player.z, memory.x, memory.z) < radius) {
+        memory.collected = true;
+        currentPlace = memory.place;
+        showLine(localizedMemoryText(memory));
+      }
+    }
+  }
+
+  function updateSeaPlacesAndMemories() {
+    const d = seaDistance(player.x, player.z);
+    currentPlace = d < 80 ? "Yanaarisuの海" : d < SEA_HILL_START ? "浜辺" : "Yanaarisuの丘";
+    for (const memory of memories) {
+      if (memory.interior || memory.collected || memoryStage(memory) !== "sea") continue;
+      if (distance(player.x, player.z, memory.x, memory.z) < 62) {
         memory.collected = true;
         currentPlace = memory.place;
         showLine(localizedMemoryText(memory));
@@ -1157,6 +1276,7 @@
   }
 
   function blockedWorld(x, z) {
+    if (stageMode === "sea") return seaDistance(x, z) < 6;
     if (isRiver(x, z, -4) && !onBridge(x, z)) return true;
     for (const box of innBounds) {
       if (
@@ -1168,6 +1288,10 @@
       }
     }
     return false;
+  }
+
+  function memoryStage(memory) {
+    return memory.stage || "forest";
   }
 
   function render(t) {
@@ -1187,7 +1311,8 @@
   function renderCad(t) {
     cadBegin();
     if (mode === "world") {
-      renderCadWorld(t);
+      if (stageMode === "sea") renderCadSeaWorld(t);
+      else renderCadWorld(t);
     } else {
       renderCadInterior(t);
     }
@@ -1232,7 +1357,7 @@
     }
 
     for (const memory of memories) {
-      if (memory.interior || memory.collected) continue;
+      if (memory.interior || memory.collected || memoryStage(memory) !== stageMode) continue;
       const p = project(memory.x, memory.z, 14);
       if (!onScreen(p, 110)) continue;
       drawables.push({ sort: memory.x + memory.z + 32, draw: () => cadDrawMemory(memory.x, memory.z, t) });
@@ -1249,6 +1374,32 @@
     drawables.sort((a, b) => a.sort - b.sort);
     for (const item of drawables) item.draw();
     cadDrawFrameLabels();
+  }
+
+  function renderCadSeaWorld(t) {
+    cadDrawSeaStage(t);
+
+    const drawables = [];
+    cadAddSeaShells(drawables);
+    cadAddSeaHillStones(drawables);
+    cadAddSeaSilhouettes(drawables, t);
+
+    for (const memory of memories) {
+      if (memory.interior || memory.collected || memoryStage(memory) !== "sea") continue;
+      const p = project(memory.x, memory.z, 14);
+      if (!onScreen(p, 120)) continue;
+      drawables.push({ sort: memory.x + memory.z + 32, draw: () => cadDrawMemory(memory.x, memory.z, t) });
+    }
+
+    const playerFacing = Math.cos(player.facing || 0) < 0 ? -1 : 1;
+    const pose = player.sitting ? "seated" : "walker";
+    drawables.push({
+      sort: cadFigureSort(player.x, player.z, 34),
+      draw: () => cadDrawFigure(project(player.x, player.z, 0), t, CAD_PERSON_SCALE, true, pose, playerFacing, ACTIVE_FIGURE_VARIANT),
+    });
+
+    drawables.sort((a, b) => a.sort - b.sort);
+    for (const item of drawables) item.draw();
   }
 
   function renderCadInterior(t) {
@@ -1272,73 +1423,15 @@
       cadPixels = cadImage.data;
       cadPixelView = new Uint32Array(cadPixels.buffer);
     }
-    cadImpressionMarks = [];
     figureStudyLabels = [];
-    cadFrameSalt = (cadFrameSalt + 1) & 2047;
     cadPixelView.fill(0xffffffff);
   }
 
   function cadEnd() {
-    cadApplyImpressionistMarks();
     ctx.putImageData(cadImage, 0, 0);
   }
 
-  function cadApplyImpressionistMarks() {
-    for (let i = 0; i < cadImpressionMarks.length; i += 9) {
-      const x = cadImpressionMarks[i];
-      const y = cadImpressionMarks[i + 1];
-      const dx = cadImpressionMarks[i + 2];
-      const dy = cadImpressionMarks[i + 3];
-      const len = cadImpressionMarks[i + 4];
-      const ink = [cadImpressionMarks[i + 5], cadImpressionMarks[i + 6], cadImpressionMarks[i + 7]];
-      const alpha = cadImpressionMarks[i + 8];
-      for (let n = 1; n <= len; n += 1) {
-        cadBlendMarkPixel(cadPixels, x + dx * n, y + dy * n, ink, alpha * (1 - n / (len + 2)));
-      }
-    }
-  }
-
-  function cadIsPaperRgb(r, g, b) {
-    return r > 246 && g > 246 && b > 246;
-  }
-
-  function cadImpressionistInk(r, g, b, x, y, echo) {
-    if (colorMode === "mono") {
-      const gray = echo ? 128 : 44;
-      return [gray, gray, gray];
-    }
-    const accents =
-      cadPixelHash(x, y, 31) > 0.5
-        ? [238, 224, 170]
-        : cadPixelHash(x, y, 32) > 0.5
-          ? [112, 163, 214]
-          : [144, 113, 184];
-    const mix = echo ? 0.34 : 0.22;
-    return [
-      Math.round(lerp(r, accents[0], mix)),
-      Math.round(lerp(g, accents[1], mix)),
-      Math.round(lerp(b, accents[2], mix)),
-    ];
-  }
-
-  function cadBlendMarkPixel(target, x, y, ink, alpha) {
-    const px = Math.round(x);
-    const py = Math.round(y);
-    if (px < 0 || px >= cadW || py < 0 || py >= cadH || alpha <= 0) return;
-    const o = (py * cadW + px) * 4;
-    target[o] = target[o] * (1 - alpha) + ink[0] * alpha;
-    target[o + 1] = target[o + 1] * (1 - alpha) + ink[1] * alpha;
-    target[o + 2] = target[o + 2] * (1 - alpha) + ink[2] * alpha;
-  }
-
-  function cadPixelHash(x, y, salt) {
-    const n = Math.sin(x * 12.9898 + y * 78.233 + salt * 37.719) * 43758.5453;
-    return n - Math.floor(n);
-  }
-
-  function resetCadTrail() {
-    cadImpressionMarks = [];
-  }
+  function resetCadTrail() {}
 
   function drawMurmurBubble(t) {
     if (!murmur.text || murmur.timer <= 0) return;
@@ -1389,7 +1482,7 @@
   }
 
   function drawShadowSpeechBubbles(t) {
-    if (mode !== "world") return;
+    if (mode !== "world" || stageMode !== "forest") return;
     let drawn = 0;
     for (const spirit of shadows) {
       if (!spirit.speechText || spirit.speechTimer <= 0) continue;
@@ -1502,7 +1595,6 @@
     const px = Math.round(x);
     const py = Math.round(y);
     const [rInk, gInk, bInk] = cadInkRgb(ink);
-    cadQueueImpressionMark(px, py, rInk, gInk, bInk, thickness);
     const r = Math.max(0, Math.floor((thickness - 1) / 2));
     for (let dy = -r; dy <= r; dy += 1) {
       const yy = py + dy;
@@ -1516,39 +1608,6 @@
         cadPixels[o + 2] = bInk;
       }
     }
-  }
-
-  function cadQueueImpressionMark(x, y, r, g, b, thickness) {
-    if (cadImpressionMarks.length >= IMPRESSIONIST_MARK_LIMIT * 9) return;
-    if (r > 246 && g > 246 && b > 246) return;
-    const hash = cadFastHash(x, y, cadFrameSalt + thickness * 31);
-    const mask = colorMode === "mono" ? 63 : 31;
-    if ((hash & mask) !== 0) return;
-    const dx = ((hash >>> 7) & 1) ? 1 : ((hash >>> 8) & 1) ? -1 : 0;
-    const dy = ((hash >>> 9) & 1) ? 1 : ((hash >>> 10) & 1) ? -1 : 0;
-    const len = 1 + ((hash >>> 11) & 3);
-    const ink = cadImpressionistInk(r, g, b, x, y, false);
-    cadImpressionMarks.push(x, y, dx || 1, dy, len, ink[0], ink[1], ink[2], IMPRESSIONIST_MARK_ALPHA);
-    if (colorMode !== "mono" && (hash & 127) === 0) {
-      const echoInk = cadImpressionistInk(r, g, b, x, y, true);
-      cadImpressionMarks.push(
-        x + (((hash >>> 13) & 3) - 1),
-        y + (((hash >>> 15) & 3) - 1),
-        -dx || 1,
-        -dy,
-        1,
-        echoInk[0],
-        echoInk[1],
-        echoInk[2],
-        IMPRESSIONIST_ECHO_ALPHA,
-      );
-    }
-  }
-
-  function cadFastHash(x, y, salt = 0) {
-    let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(salt | 0, 2246822519);
-    h = Math.imul(h ^ (h >>> 13), 1274126177);
-    return (h ^ (h >>> 16)) >>> 0;
   }
 
   function cadInkRgb(ink) {
@@ -1721,6 +1780,310 @@
     cadDrawSlopeContours(bounds);
     cadDrawFieldBanks(bounds);
     cadDrawPond(t);
+  }
+
+  function cadDrawSeaStage(t) {
+    const bounds = visibleWorldBounds(980);
+    cadFillPolygon(cadSeaBandPoints(bounds, SEA_BEACH_WIDTH, 3800, 0), cadSeaHillInk());
+    cadFillPolygon(cadSeaBandPoints(bounds, 0, SEA_BEACH_WIDTH, 0), cadSeaSandInk());
+    cadFillPolygon(cadSeaBandPoints(bounds, -4300, 0, 0), cadSeaWaterInk());
+    cadFillPolygon(cadSeaBandPoints(bounds, -4300, -980, 0), cadSeaDeepInk());
+    cadDrawSeaHillContours(bounds);
+    cadDrawBeachGrain(bounds, t);
+    cadDrawSeaHillGrass(bounds, t);
+    cadDrawSeaWaves(bounds, t);
+    cadDrawSeaCoastLine(bounds, t);
+  }
+
+  function cadSeaBandPoints(bounds, fromOffset, toOffset, t) {
+    const span = seaVisibleVSpan(bounds, 1450);
+    const near = [];
+    const far = [];
+    for (const v of seaFixedVSamples(span, 88)) {
+      const coast = seaCoastU(v, t);
+      near.push(projectSeaUv(coast + fromOffset, v));
+      far.push(projectSeaUv(coast + toOffset, v));
+    }
+    return [...near, ...far.reverse()];
+  }
+
+  function cadDrawSeaCoastLine(bounds, t) {
+    const pts = [];
+    const span = seaVisibleVSpan(bounds, 1260);
+    for (let i = 0; i <= 60; i += 1) {
+      const v = lerp(span.minV, span.maxV, i / 60);
+      const foam = seaNearshoreFoamOffset(v, t, 0);
+      pts.push(projectSeaUv(seaCoastU(v, 0) + foam, v, 2));
+    }
+    cadWaveBrokenPolyline(pts, 2, cadSeaFoamInk(), 0, 0.08);
+    const wet = pts.map((_, i) => {
+      const v = lerp(span.minV, span.maxV, i / Math.max(1, pts.length - 1));
+      return projectSeaUv(seaCoastU(v, 0) + 34 + Math.sin(v / 77) * 5, v, 1);
+    });
+    cadPolyline(wet, 1, true, cadSeaSandLineInk());
+  }
+
+  function cadDrawSeaWaves(bounds, t) {
+    const span = seaVisibleVSpan(bounds, 1380);
+    const waveTrains = [
+      { spacing: 118, speed: 54, amp: 30, length: 250, phase: 0.2 },
+      { spacing: 176, speed: 38, amp: 22, length: 390, phase: 1.8 },
+      { spacing: 260, speed: 27, amp: 16, length: 560, phase: 3.1 },
+    ];
+
+    for (let train = 0; train < waveTrains.length; train += 1) {
+      const cfg = waveTrains[train];
+      for (let lane = -1; lane < 22; lane += 1) {
+        const progress = (t * cfg.speed + lane * cfg.spacing) % (cfg.spacing * 22);
+        const offset = -26 - progress;
+        if (offset < -1800) continue;
+        const pts = cadSeaWavePoints(span, offset, t, train, cfg);
+        const near = clamp((offset + 640) / 640, 0, 1);
+        const thickness = near > 0.62 && train === 0 ? 2 : 1;
+        const breakAmount = train === 0 ? 0.16 : 0.28;
+        cadWaveBrokenPolyline(pts, thickness, near > 0.18 ? cadSeaFoamInk() : cadSeaFlowInk(), train * 31 + lane, breakAmount);
+      }
+    }
+
+    for (let lane = 0; lane < 34; lane += 1) {
+      const offset = -160 - lane * 46;
+      if (offset < -1680) break;
+      const pts = [];
+      for (let i = 0; i <= 24; i += 1) {
+        const v = lerp(span.minV, span.maxV, i / 24);
+        const chop = seaFbm1(v / 64 + lane * 0.37, t * 0.82, 201) * 34 - 17;
+        const cross = Math.sin(v / 92 + lane * 1.7 + t * 0.65) * 12;
+        pts.push(projectSeaUv(seaCoastU(v, 0) + offset + chop + cross, v, 1));
+      }
+      cadWaveBrokenPolyline(pts, 1, cadSeaFlowInk(), lane + 80, 0.42);
+    }
+  }
+
+  function cadSeaWavePoints(span, offset, t, train, cfg) {
+    const pts = [];
+    const count = 54;
+    for (let i = 0; i <= count; i += 1) {
+      const q = i / count;
+      const v = lerp(span.minV, span.maxV, q);
+      const phase = v / cfg.length + t * (0.55 + train * 0.13) + cfg.phase;
+      const crest = Math.pow(0.5 + Math.sin(phase) * 0.5, 2.8);
+      const side = Math.sin(v / (cfg.length * 0.42) - t * 0.9 + train) * cfg.amp;
+      const noize = (seaFbm1(v / 118 + train * 2.1, t * 0.2, 241) - 0.5) * cfg.amp * 1.5;
+      const shoal = clamp((offset + 720) / 720, 0, 1);
+      const u = seaCoastU(v, 0) + offset + side + noize + crest * cfg.amp * shoal;
+      pts.push(projectSeaUv(u, v, 2 + shoal * 2));
+    }
+    return pts;
+  }
+
+  function seaNearshoreFoamOffset(v, t, lane) {
+    const runup = Math.pow(0.5 + Math.sin(v / 130 - t * 1.8 + lane) * 0.5, 2.2) * 30;
+    const jitter = (seaFbm1(v / 58, t * 0.42, 301) - 0.5) * 32;
+    return -10 + runup + jitter;
+  }
+
+  function cadWaveBrokenPolyline(points, thickness, ink, salt, breakAmount) {
+    for (let i = 0; i < points.length - 1; i += 1) {
+      const a = points[i];
+      const b = points[i + 1];
+      const n = seaNoize1(i * 0.71 + salt, 0, 351);
+      if (n < breakAmount) continue;
+      cadLine(a.x, a.y, b.x, b.y, thickness, ink);
+    }
+  }
+
+  function cadDrawBeachGrain(bounds, t) {
+    const span = seaVisibleVSpan(bounds, 760);
+    for (let v = Math.floor(span.minV / 34) * 34; v <= span.maxV; v += 34) {
+      for (let band = 0; band < 6; band += 1) {
+        const seed = seaNoize1(v / 55 + band, 0, 71);
+        if (seed < 0.28) continue;
+        const offset = 20 + band * 34 + seed * 28;
+        if (offset > SEA_BEACH_WIDTH - 12) continue;
+        const p = projectSeaUv(seaCoastU(v, 0) + offset, v + (seed - 0.5) * 26, 1);
+        if (!onScreen(p, 60)) continue;
+        const len = (6 + seed * 22) * viewScale * (p.projScale || 1);
+        const tilt = -0.58 + seed * 0.42;
+        cadLine(p.x - len * 0.5, p.y, p.x + len * 0.5, p.y + tilt * len * 0.22, 1, cadSeaSandLineInk());
+      }
+    }
+  }
+
+  function cadDrawSeaHillContours(bounds) {
+    const span = seaVisibleVSpan(bounds, 900);
+    for (let band = 0; band < 10; band += 1) {
+      const offset = SEA_HILL_START + band * 82;
+      const pts = [];
+      for (const v of seaFixedVSamples(span, 72, band * 17)) {
+        const n = seaNoize1(v / 210 + band * 0.7, 0, 111);
+        const y = 18 + band * 17 + n * 42 + Math.sin(v / 180 + band) * 16;
+        pts.push(projectSeaUv(seaCoastU(v, 0) + offset + (n - 0.5) * 70, v, y));
+      }
+      cadPolyline(pts, band < 2 ? 2 : 1, false, cadSeaHillLineInk());
+    }
+  }
+
+  function cadDrawSeaHillGrass(bounds, t) {
+    const span = seaVisibleVSpan(bounds, 920);
+    for (let v = Math.floor(span.minV / 24) * 24; v <= span.maxV; v += 24) {
+      for (let row = 0; row < 15; row += 1) {
+        const seed = seaNoize1(v / 83 + row * 0.7, 0, 131);
+        if (seed < 0.2) continue;
+        const offset = SEA_HILL_START + row * 43 + seed * 116;
+        const p = projectSeaUv(seaCoastU(v, 0) + offset, v + (seed - 0.5) * 40, seaHillHeight(offset, v) * 0.32);
+        if (!onScreen(p, 80)) continue;
+        const size = (9 + seed * 28) * viewScale * (p.projScale || 1);
+        const wave = Math.sin(t * 1.4 + v * 0.021 + row * 0.73) * size * 0.12;
+        cadDrawGrassTuft(p.x, p.y, size, wave, seed, seed + row, cadSeaHillGrassInk(p, seed + row));
+        if (seed > 0.58) cadDrawFlower(p.x + wave * 0.6, p.y - size * (0.65 + seed * 0.28), seed + row * 0.37, 0.7, size);
+      }
+    }
+  }
+
+  function cadAddSeaShells(drawables) {
+    const bounds = visibleWorldBounds(360);
+    const span = seaVisibleVSpan(bounds, 700);
+    const hillSideStart = SEA_BEACH_WIDTH * 0.66;
+    for (let v = Math.floor(span.minV / 96) * 96; v <= span.maxV; v += 96) {
+      for (let lane = 0; lane < 3; lane += 1) {
+        const seed = seaNoize1(v / 74 + lane * 2.3, 0, 151);
+        if (seed < 0.76) continue;
+        const shellV = v + (seed - 0.5) * 54;
+        const offset = SEA_BEACH_WIDTH - 38 - lane * 78 - seaNoize1(v / 91 + lane, 0, 152) * 42;
+        if (offset < hillSideStart || offset > SEA_BEACH_WIDTH - 22) continue;
+        const p = seaPoint(offset, shellV);
+        const screen = project(p.x, p.z, 2);
+        if (!onScreen(screen, 70)) continue;
+        drawables.push({
+          sort: p.x + p.z + 7,
+          draw: () => cadDrawTinyShell(p.x, p.z, seed + lane * 0.13),
+        });
+      }
+    }
+  }
+
+  function cadAddSeaHillStones(drawables) {
+    const bounds = visibleWorldBounds(520);
+    const span = seaVisibleVSpan(bounds, 760);
+    for (let v = Math.floor(span.minV / 178) * 178; v <= span.maxV; v += 178) {
+      for (let row = 0; row < 5; row += 1) {
+        const seed = seaNoize1(v / 137 + row * 2.17, 0, 181);
+        if (seed < 0.72) continue;
+        const stoneV = v + (seed - 0.5) * 96;
+        const offset = SEA_HILL_START + 76 + row * 162 + seaNoize1(v / 103 + row, 0, 182) * 148;
+        const u = seaCoastU(stoneV, 0) + offset;
+        const world = seaWorldFromUv(u, stoneV);
+        const screen = projectSeaUv(u, stoneV, seaHillHeight(offset, stoneV) * 0.28 + 3);
+        if (!onScreen(screen, 96)) continue;
+        drawables.push({
+          sort: world.x + world.z + 11,
+          draw: () => cadDrawSeaHillStone(u, stoneV, offset, seed + row * 0.19),
+        });
+      }
+    }
+  }
+
+  function cadDrawTinyShell(x, z, seed) {
+    const p = project(x, z, 1.5);
+    const s = viewScale * (p.projScale || 1) * (0.42 + seed * 0.28);
+    const rx = Math.max(1, 4.2 * s);
+    const ry = Math.max(1, 2.5 * s);
+    cadEllipse(p.x, p.y, rx, ry, true, 1, cadSeaShellInk(seed));
+    if (rx > 1.6) {
+      cadLine(p.x - rx * 0.42, p.y, p.x + rx * 0.42, p.y - ry * 0.25, 1, cadSeaSandLineInk());
+    }
+  }
+
+  function cadDrawShell(x, z, seed) {
+    cadDrawTinyShell(x, z, seed);
+  }
+
+  function cadDrawSeaHillStone(u, v, offset, seed) {
+    const p = projectSeaUv(u, v, seaHillHeight(offset, v) * 0.28 + 3);
+    const depthScale = perspectiveStoneScale(p);
+    const rx = (18 + seed * 34) * viewScale * depthScale;
+    const ry = rx * (0.42 + seaNoize1(seed * 21, 0, 183) * 0.18);
+    const pts = [];
+    const steps = 10;
+    for (let i = 0; i < steps; i += 1) {
+      const a = (i / steps) * Math.PI * 2;
+      const wobble = 0.74 + seaNoize1(seed * 19 + i * 0.73, 0, 184) * 0.38;
+      pts.push({
+        x: p.x + Math.cos(a) * rx * wobble,
+        y: p.y + Math.sin(a) * ry * wobble - Math.max(0, Math.sin(a)) * ry * 0.22,
+      });
+    }
+    cadFillPolygon(pts, cadStoneFillInk());
+    cadPolygon(pts, 1, false, cadStoneLineInk());
+    if (rx > 8) {
+      const a = pts[Math.floor(seaNoize1(seed * 31, 0, 185) * pts.length)];
+      const b = pts[Math.floor(seaNoize1(seed * 37, 0, 186) * pts.length)];
+      cadLine(a.x, a.y, b.x, b.y, 1, cadStoneLineInk());
+    }
+  }
+
+  function cadAddSeaSilhouettes(drawables, t) {
+    const figures = [
+      { offset: 210, v: -420, scale: 1, facing: 1 },
+      { offset: 430, v: 360, scale: 0.96, facing: -1 },
+    ];
+    for (const f of figures) {
+      const p = seaPoint(f.offset, f.v + Math.sin(t * 0.16 + f.offset) * 32);
+      const screen = project(p.x, p.z, 0);
+      if (!onScreen(screen, 160)) continue;
+      drawables.push({
+        sort: p.x + p.z + 30,
+        draw: () => cadDrawFigure(screen, t * 0.45 + f.v, CAD_PERSON_SCALE * f.scale, false, "walker", f.facing, ACTIVE_FIGURE_VARIANT),
+      });
+    }
+  }
+
+  function cadDrawShellAtScreen(x, y, seed) {
+    const s = viewScale * (0.75 + seed * 0.7);
+    cadEllipse(x, y, 4.8 * s, 3.2 * s, true, 1, cadSeaShellInk(seed));
+    cadEllipse(x, y, 4.8 * s, 3.2 * s, false, 1, cadSeaSandLineInk());
+  }
+
+  function cadSeaWaterInk() {
+    return colorMode === "mono" ? 255 : SEA_WATER_INK;
+  }
+
+  function cadSeaDeepInk() {
+    return colorMode === "mono" ? 255 : SEA_DEEP_INK;
+  }
+
+  function cadSeaFoamInk() {
+    return colorMode === "mono" ? 0 : SEA_FOAM_INK;
+  }
+
+  function cadSeaFlowInk() {
+    return colorMode === "mono" ? 0 : WATER_FLOW_INK;
+  }
+
+  function cadSeaSandInk() {
+    return colorMode === "mono" ? 255 : SEA_SAND_INK;
+  }
+
+  function cadSeaSandLineInk() {
+    return colorMode === "mono" ? 0 : SEA_SAND_LINE_INK;
+  }
+
+  function cadSeaHillInk() {
+    return colorMode === "mono" ? 255 : SEA_HILL_INK;
+  }
+
+  function cadSeaHillLineInk() {
+    return colorMode === "mono" ? 0 : SEA_HILL_LINE_INK;
+  }
+
+  function cadSeaHillGrassInk(p, seed) {
+    return colorMode === "mono" ? 0 : cadAtmosphericInk(SEA_HILL_LINE_INK, p, seed, 0.72);
+  }
+
+  function cadSeaShellInk(seed) {
+    if (colorMode === "mono") return 255;
+    const warm = seaNoize1(seed * 11, 0, 171);
+    return warm > 0.55 ? [236, 218, 176] : [210, 198, 184];
   }
 
   function cadDrawPainterlyUnderstory(t) {
@@ -4953,6 +5316,87 @@
 
   function riverWidth(z) {
     return 220 + Math.sin(z / 143) * 34 + Math.sin(z / 311) * 22;
+  }
+
+  function seaU(x, z) {
+    const screenX = x - z;
+    const screenY = x + z;
+    return screenX + SEA_STAGE_TILT * screenY;
+  }
+
+  function seaV(x, z) {
+    const screenX = x - z;
+    const screenY = x + z;
+    return screenY - SEA_STAGE_TILT * screenX;
+  }
+
+  function seaCoastU(v, t = 0) {
+    const slow = (seaNoize1(v / 220, 0, 5) - 0.5) * 130;
+    const small = (seaNoize1(v / 70, 0, 6) - 0.5) * 36;
+    return SEA_COAST_U + Math.sin(v / 185) * 54 + Math.sin(v / 72) * 10 + slow + small;
+  }
+
+  function seaDistance(x, z) {
+    const v = seaV(x, z);
+    return seaU(x, z) - seaCoastU(v, 0);
+  }
+
+  function seaPoint(offset, v) {
+    return seaWorldFromUv(seaCoastU(v, 0) + offset, v);
+  }
+
+  function seaWorldFromUv(u, v) {
+    const denom = 1 + SEA_STAGE_TILT * SEA_STAGE_TILT;
+    const screenX = (u - SEA_STAGE_TILT * v) / denom;
+    const screenY = (SEA_STAGE_TILT * u + v) / denom;
+    return { x: (screenX + screenY) * 0.5, z: (screenY - screenX) * 0.5 };
+  }
+
+  function projectSeaUv(u, v, y = 0) {
+    const p = seaWorldFromUv(u, v);
+    return project(p.x, p.z, y);
+  }
+
+  function seaHillHeight(offset, v) {
+    const rise = Math.max(0, offset - SEA_HILL_START);
+    return 16 + rise * 0.16 + seaNoize1(v / 180 + offset / 260, 0, 12) * 80;
+  }
+
+  function seaNoize1(value, t = 0, salt = 0) {
+    const x = value + t;
+    const i = Math.floor(x);
+    const f = x - i;
+    const s = f * f * (3 - f * 2);
+    return lerp(hash2(i, salt, 881), hash2(i + 1, salt, 881), s);
+  }
+
+  function seaFbm1(value, t = 0, salt = 0) {
+    return (
+      seaNoize1(value, t, salt) * 0.55 +
+      seaNoize1(value * 2.03 + 13.1, t * 1.7, salt + 17) * 0.29 +
+      seaNoize1(value * 4.11 + 31.7, t * 2.6, salt + 29) * 0.16
+    );
+  }
+
+  function seaVisibleVSpan(bounds, margin = 0) {
+    const corners = [
+      { x: bounds.minX, z: bounds.minZ },
+      { x: bounds.maxX, z: bounds.minZ },
+      { x: bounds.maxX, z: bounds.maxZ },
+      { x: bounds.minX, z: bounds.maxZ },
+    ];
+    return {
+      minV: Math.min(...corners.map((p) => seaV(p.x, p.z))) - margin,
+      maxV: Math.max(...corners.map((p) => seaV(p.x, p.z))) + margin,
+    };
+  }
+
+  function seaFixedVSamples(span, step, phase = 0) {
+    const values = [];
+    const start = Math.floor((span.minV - phase) / step) * step + phase;
+    const end = Math.ceil((span.maxV - phase) / step) * step + phase;
+    for (let v = start; v <= end + 0.001; v += step) values.push(v);
+    return values;
   }
 
   function isRiver(x, z, padding = 0) {
