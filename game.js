@@ -29,6 +29,11 @@
   const SEA_BEACH_WIDTH = 840;
   const SEA_HILL_START = 1050;
   const SEA_STAGE_TILT = 0.74;
+  const SEA_FOREST_START = 3400;
+  const SEA_FOREST_LINK_START = 5350;
+  const SEA_PLAZA = { offset: 2240, v: 270, rx: 430, rz: 300 };
+  const SEA_POND = { offset: 2620, v: -270, rx: 320, rz: 205 };
+  const SEA_WHITE_HOUSE = { offset: 2260, v: 330, w: 292, d: 218, h: 224 };
   const ACTIVE_FIGURE_VARIANT = 5;
   const SHOW_FIGURE_STUDY_PANEL = false;
   const FIGURE_VARIANTS = [
@@ -71,6 +76,16 @@
   const SEA_SAND_LINE_INK = [143, 124, 83];
   const SEA_HILL_INK = [96, 137, 69];
   const SEA_HILL_LINE_INK = [55, 88, 47];
+  const SEA_PLAZA_INK = [204, 189, 126];
+  const SEA_POND_INK = [126, 199, 205];
+  const SEA_POND_FLOW_INK = [57, 134, 164];
+  const SEA_WHITE_WALL_INK = [246, 243, 223];
+  const SEA_WHITE_SIDE_INK = [219, 225, 209];
+  const SEA_WHITE_ROOF_INK = [236, 236, 225];
+  const SEA_WHITE_GLASS_INK = [181, 220, 220];
+  const TROPICAL_JUICE_INK = [239, 156, 58];
+  const TROPICAL_JUICE_LIGHT_INK = [255, 218, 91];
+  const TROPICAL_STRAW_INK = [194, 54, 63];
   const BRIDGE_DECK_INK = [166, 141, 103];
   const BRIDGE_LINE_INK = [70, 55, 40];
   const INN_WALL_INK = [214, 190, 154];
@@ -127,6 +142,11 @@
         "Yanaarisuの海": "Yanaarisuの海",
         "浜辺": "浜辺",
         "Yanaarisuの丘": "Yanaarisuの丘",
+        "丘の森": "丘の森",
+        "Yanaarisuの広場": "Yanaarisuの広場",
+        "大きな池": "大きな池",
+        "白い建物": "白い建物",
+        "白い建物の中": "白い建物の中",
         "潮だまり": "潮だまり",
       },
       lines: {
@@ -134,6 +154,9 @@
         autoOff: "影は、足元の草を見て立ち止まる。",
         innEnter: "戸が開いた気配だけがして、影は宿の中へすべり込む。",
         innExit: "暖簾を抜けると、外の霧が一枚増えている。",
+        seaHouseEnter: "白い建物の中は、冷たい果汁の匂いがする。",
+        seaHouseExit: "外へ戻ると、丘の草が海の方へ倒れている。",
+        seaToForest: "丘の森を抜けると、いつのまにかヤナアリスの森だった。",
         stageForest: "影は、湿った森の方へ戻る。",
         stageSea: "影は、斜め左にひらけた海の音を聞く。",
       },
@@ -169,6 +192,11 @@
         "Yanaarisuの海": "Yanaarisu Sea",
         "浜辺": "Beach",
         "Yanaarisuの丘": "Yanaarisu Hill",
+        "丘の森": "Hill Forest",
+        "Yanaarisuの広場": "Yanaarisu Plaza",
+        "大きな池": "Large Pond",
+        "白い建物": "White Building",
+        "白い建物の中": "Inside the White Building",
         "潮だまり": "Tide Pool",
       },
       lines: {
@@ -176,6 +204,9 @@
         autoOff: "The shadow stops and looks down at the grass.",
         innEnter: "Only the feeling of a door opening remains as the shadow slips into the inn.",
         innExit: "Passing through the curtain, the mist outside seems to have gained another layer.",
+        seaHouseEnter: "Inside the white building, the air smells of cold fruit juice.",
+        seaHouseExit: "Outside again, the hill grass leans toward the sea.",
+        seaToForest: "Beyond the hill forest, the path has quietly become Yanaarisu Forest.",
         stageForest: "The shadow returns toward the damp forest.",
         stageSea: "The shadow listens to the sea opening on the diagonal left.",
       },
@@ -193,6 +224,7 @@
   let activeLine = "";
   let currentPlace = "ヤナアリスの森";
   let mode = "world";
+  let interiorKind = "inn";
   let projectionMode = "perspective";
   let colorMode = "color";
   let languageMode = "ja";
@@ -334,6 +366,17 @@
       text: "潮だまりの底で、空が小さく割れている。",
       placeEn: "Tide Pool",
       textEn: "At the bottom of the tide pool, the sky is cracked into a small piece.",
+      collected: false,
+    },
+    {
+      id: "juice",
+      interior: "seaHouse",
+      x: -48,
+      z: -18,
+      place: "白い建物の中",
+      text: "トロピカルジュースの氷が、誰も飲まないまま小さく鳴っている。",
+      placeEn: "Inside the White Building",
+      textEn: "The ice in the tropical juice makes a small sound, though no one drinks it.",
       collected: false,
     },
     {
@@ -821,6 +864,10 @@
       camera.x = lerp(camera.x, player.x, 1 - Math.pow(0.001, dt));
       camera.z = lerp(camera.z, player.z, 1 - Math.pow(0.001, dt));
       if (stageMode === "forest") maybeEnterInn();
+      else {
+        maybeEnterSeaWhiteBuilding();
+        maybeConnectSeaToForest();
+      }
       updatePlacesAndMemories();
     } else {
       updateInteriorPlayer(dt);
@@ -1010,19 +1057,27 @@
 
     const nx = clamp(player.roomX + player.vx * dt, -190, 190);
     const nz = clamp(player.roomZ + player.vz * dt, -132, 172);
-    if (!insideBath(nx, nz)) {
+    if (interiorKind !== "inn" || !insideBath(nx, nz)) {
       player.roomX = nx;
       player.roomZ = nz;
     }
 
     if (player.roomZ > 160 && Math.abs(player.roomX) < 46) {
+      const leaving = interiorKind;
       mode = "world";
-      player.x = INN.x - 12;
-      player.z = INN.z + 153;
+      if (leaving === "seaHouse") {
+        const door = seaWhiteBuildingDoor();
+        player.x = door.x;
+        player.z = door.z + 72;
+      } else {
+        player.x = INN.x - 12;
+        player.z = INN.z + 153;
+      }
       player.vx = 0;
       player.vz = 32;
       resetAutoWalkTarget();
-      showLine(localizedLine("innExit"));
+      showLine(localizedLine(leaving === "seaHouse" ? "seaHouseExit" : "innExit"));
+      interiorKind = "inn";
     }
   }
 
@@ -1049,7 +1104,7 @@
   }
 
   function autoMovementVector(dt) {
-    if (mode === "inn") return autoInteriorMovementVector(dt);
+    if (mode !== "world") return autoInteriorMovementVector(dt);
     return autoWorldMovementVector(dt);
   }
 
@@ -1147,8 +1202,19 @@
     const playerV = seaV(player.x, player.z);
     for (let tries = 0; tries < 68; tries += 1) {
       const v = playerV + randRange(-1450, 1450);
-      const offset = tries < 18 ? randRange(48, 280) : randRange(70, 1420);
-      const p = seaPoint(offset, v);
+      let p;
+      if (tries < 20 && rng() < 0.66) {
+        const anchors = [
+          seaPoint(SEA_PLAZA.offset + randRange(-180, 160), SEA_PLAZA.v + randRange(-150, 150)),
+          seaPoint(SEA_POND.offset + randRange(-240, 250), SEA_POND.v + randRange(-170, 170)),
+          seaWhiteBuildingDoor(),
+          seaPoint(SEA_FOREST_START + randRange(280, 1700), playerV + randRange(-640, 640)),
+        ];
+        p = anchors[Math.floor(rng() * anchors.length)];
+      } else {
+        const offset = tries < 18 ? randRange(48, 280) : randRange(70, SEA_FOREST_LINK_START + 260);
+        p = seaPoint(offset, v);
+      }
       if (!validAutoSeaTarget(p.x, p.z)) continue;
       setAutoTarget("world", p.x, p.z, randRange(5.2, 13.5));
       return;
@@ -1161,7 +1227,7 @@
     if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
     if (distance(player.x, player.z, x, z) < 110) return false;
     const d = seaDistance(x, z);
-    return d > 18 && d < 1580;
+    return d > 18 && d < SEA_FOREST_LINK_START + 360 && !blockedWorld(x, z);
   }
 
   function chooseAutoInteriorTarget() {
@@ -1169,7 +1235,7 @@
       const exit = tries < 5 && rng() < 0.36;
       const tx = exit ? randRange(-30, 30) : randRange(-174, 174);
       const tz = exit ? randRange(164, 176) : randRange(-118, 142);
-      if (insideBath(tx, tz)) continue;
+      if (interiorKind === "inn" && insideBath(tx, tz)) continue;
       setAutoTarget("inn", tx, tz, randRange(3.2, 7.6));
       return;
     }
@@ -1204,6 +1270,7 @@
     const doorZ = INN.z + 126;
     if (distance(player.x, player.z, doorX, doorZ) < 42 && player.vz < -4) {
       mode = "inn";
+      interiorKind = "inn";
       player.roomX = 0;
       player.roomZ = 142;
       player.vx = 0;
@@ -1212,6 +1279,43 @@
       resetAutoWalkTarget();
       showLine(localizedLine("innEnter"));
     }
+  }
+
+  function maybeEnterSeaWhiteBuilding() {
+    if (stageMode !== "sea") return;
+    if (!nearSeaWhiteBuildingDoor(player.x, player.z, 50)) return;
+    if (Math.hypot(player.vx, player.vz) < 4 && !autoWalk.enabled) return;
+    mode = "inn";
+    interiorKind = "seaHouse";
+    player.roomX = 0;
+    player.roomZ = 142;
+    player.vx = 0;
+    player.vz = -20;
+    currentPlace = "白い建物の中";
+    resetAutoWalkTarget();
+    showLine(localizedLine("seaHouseEnter"));
+  }
+
+  function maybeConnectSeaToForest() {
+    if (stageMode !== "sea" || mode !== "world") return;
+    if (seaDistance(player.x, player.z) < SEA_FOREST_LINK_START) return;
+    stagePositions.sea = { x: player.x, z: player.z, facing: player.facing };
+    stageMode = "forest";
+    mode = "world";
+    interiorKind = "inn";
+    player.x = -920;
+    player.z = -520;
+    player.vx = 0;
+    player.vz = 0;
+    player.facing = -0.35;
+    player.idleTime = 0;
+    player.sitting = false;
+    camera.x = player.x;
+    camera.z = player.z;
+    currentPlace = "ヤナアリスの森";
+    resetAutoWalkTarget();
+    showLine(localizedLine("seaToForest"));
+    updateModeControls();
   }
 
   function updatePlacesAndMemories() {
@@ -1234,7 +1338,7 @@
     currentPlace = nearest.d < 185 ? nearest.name : "ヤナアリスの森";
 
     for (const memory of memories) {
-      if (memory.interior || memory.collected || memoryStage(memory) !== stageMode) continue;
+      if (memoryInterior(memory) || memory.collected || memoryStage(memory) !== stageMode) continue;
       const radius = memory.id === "inn" ? 64 : 56;
       if (distance(player.x, player.z, memory.x, memory.z) < radius) {
         memory.collected = true;
@@ -1246,9 +1350,20 @@
 
   function updateSeaPlacesAndMemories() {
     const d = seaDistance(player.x, player.z);
-    currentPlace = d < 80 ? "Yanaarisuの海" : d < SEA_HILL_START ? "浜辺" : "Yanaarisuの丘";
+    const v = seaV(player.x, player.z);
+    if (nearSeaWhiteBuildingDoor(player.x, player.z, 170) || insideSeaWhiteBuilding(player.x, player.z, 72)) {
+      currentPlace = "白い建物";
+    } else if (insideSeaPondUv(d, v, 130)) {
+      currentPlace = "大きな池";
+    } else if (seaClearingAmount(d, v) > 0.62) {
+      currentPlace = "Yanaarisuの広場";
+    } else if (d > SEA_FOREST_START + 220) {
+      currentPlace = "丘の森";
+    } else {
+      currentPlace = d < 80 ? "Yanaarisuの海" : d < SEA_HILL_START ? "浜辺" : "Yanaarisuの丘";
+    }
     for (const memory of memories) {
-      if (memory.interior || memory.collected || memoryStage(memory) !== "sea") continue;
+      if (memoryInterior(memory) || memory.collected || memoryStage(memory) !== "sea") continue;
       if (distance(player.x, player.z, memory.x, memory.z) < 62) {
         memory.collected = true;
         currentPlace = memory.place;
@@ -1258,9 +1373,9 @@
   }
 
   function updateInteriorMemory() {
-    currentPlace = "温泉宿";
+    currentPlace = interiorKind === "seaHouse" ? "白い建物の中" : "温泉宿";
     for (const memory of memories) {
-      if (!memory.interior || memory.collected) continue;
+      if (memoryInterior(memory) !== interiorKind || memory.collected) continue;
       if (distance(player.roomX, player.roomZ, memory.x, memory.z) < 54) {
         memory.collected = true;
         currentPlace = memory.place;
@@ -1276,7 +1391,12 @@
   }
 
   function blockedWorld(x, z) {
-    if (stageMode === "sea") return seaDistance(x, z) < 6;
+    if (stageMode === "sea") {
+      if (seaDistance(x, z) < 6) return true;
+      if (insideSeaPondWorld(x, z, 20)) return true;
+      if (insideSeaWhiteBuilding(x, z, 12) && !nearSeaWhiteBuildingDoor(x, z, 58)) return true;
+      return false;
+    }
     if (isRiver(x, z, -4) && !onBridge(x, z)) return true;
     for (const box of innBounds) {
       if (
@@ -1292,6 +1412,11 @@
 
   function memoryStage(memory) {
     return memory.stage || "forest";
+  }
+
+  function memoryInterior(memory) {
+    if (memory.interior === true) return "inn";
+    return typeof memory.interior === "string" ? memory.interior : null;
   }
 
   function render(t) {
@@ -1357,7 +1482,7 @@
     }
 
     for (const memory of memories) {
-      if (memory.interior || memory.collected || memoryStage(memory) !== stageMode) continue;
+      if (memoryInterior(memory) || memory.collected || memoryStage(memory) !== stageMode) continue;
       const p = project(memory.x, memory.z, 14);
       if (!onScreen(p, 110)) continue;
       drawables.push({ sort: memory.x + memory.z + 32, draw: () => cadDrawMemory(memory.x, memory.z, t) });
@@ -1382,10 +1507,11 @@
     const drawables = [];
     cadAddSeaShells(drawables);
     cadAddSeaHillStones(drawables);
+    cadAddSeaBeyondFeatures(drawables, t);
     cadAddSeaSilhouettes(drawables, t);
 
     for (const memory of memories) {
-      if (memory.interior || memory.collected || memoryStage(memory) !== "sea") continue;
+      if (memoryInterior(memory) || memory.collected || memoryStage(memory) !== "sea") continue;
       const p = project(memory.x, memory.z, 14);
       if (!onScreen(p, 120)) continue;
       drawables.push({ sort: memory.x + memory.z + 32, draw: () => cadDrawMemory(memory.x, memory.z, t) });
@@ -1403,10 +1529,20 @@
   }
 
   function renderCadInterior(t) {
+    if (interiorKind === "seaHouse") {
+      cadDrawSeaHouseInterior(t);
+      for (const memory of memories) {
+        if (memoryInterior(memory) === "seaHouse" && !memory.collected && memory.id !== "juice") cadDrawInteriorWisp(memory.x, memory.z, t);
+      }
+      const playerFacing = Math.cos(player.facing || 0) < 0 ? -1 : 1;
+      cadDrawFigure(projectRoom(player.roomX, player.roomZ), t, CAD_PERSON_SCALE, true, player.sitting ? "seated" : "walker", playerFacing, ACTIVE_FIGURE_VARIANT);
+      cadDashLine(W * 0.5 - 38 * viewScale, H * 0.82, W * 0.5 + 38 * viewScale, H * 0.82, 10, 8, 2, cadSeaSandLineInk());
+      return;
+    }
     cadDrawInteriorRoom();
     cadDrawInteriorBath(t);
     for (const memory of memories) {
-      if (memory.interior && !memory.collected) cadDrawInteriorWisp(memory.x, memory.z, t);
+      if (memoryInterior(memory) === "inn" && !memory.collected) cadDrawInteriorWisp(memory.x, memory.z, t);
     }
     const playerFacing = Math.cos(player.facing || 0) < 0 ? -1 : 1;
     cadDrawFigure(projectRoom(player.roomX, player.roomZ), t, CAD_PERSON_SCALE, true, player.sitting ? "seated" : "walker", playerFacing, ACTIVE_FIGURE_VARIANT);
@@ -1791,6 +1927,7 @@
     cadDrawSeaHillContours(bounds);
     cadDrawBeachGrain(bounds, t);
     cadDrawSeaHillGrass(bounds, t);
+    cadDrawSeaBeyondGround(t);
     cadDrawSeaWaves(bounds, t);
     cadDrawSeaCoastLine(bounds, t);
   }
@@ -1940,6 +2077,43 @@
     }
   }
 
+  function cadDrawSeaBeyondGround(t) {
+    cadDrawSeaPlaza(t);
+    cadDrawSeaPond(t);
+  }
+
+  function cadDrawSeaPlaza(t) {
+    const pts = cadSeaEllipseUvPoints(SEA_PLAZA.offset, SEA_PLAZA.v, SEA_PLAZA.rx, SEA_PLAZA.rz, seaHillHeight(SEA_PLAZA.offset, SEA_PLAZA.v) * 0.2, 48);
+    if (!pts.some((p) => onScreen(p, 140))) return;
+    cadFillPolygon(pts, cadSeaPlazaInk());
+    cadPolygon(pts, 1, false, cadSeaSandLineInk());
+    for (let ring = 1; ring < 4; ring += 1) {
+      const q = 1 - ring * 0.18;
+      const inner = cadSeaEllipseUvPoints(SEA_PLAZA.offset, SEA_PLAZA.v, SEA_PLAZA.rx * q, SEA_PLAZA.rz * q, seaHillHeight(SEA_PLAZA.offset, SEA_PLAZA.v) * 0.2 + 1, 38);
+      cadPolyline(inner, 1, ring > 1, cadSeaSandLineInk());
+    }
+  }
+
+  function cadDrawSeaPond(t) {
+    const baseY = seaHillHeight(SEA_POND.offset, SEA_POND.v) * 0.2 + 1;
+    const pts = cadSeaEllipseUvPoints(SEA_POND.offset, SEA_POND.v, SEA_POND.rx, SEA_POND.rz, baseY, 54);
+    if (!pts.some((p) => onScreen(p, 160))) return;
+    cadFillPolygon(pts, cadSeaPondInk());
+    cadPolygon(pts, 1, false, cadSeaPondFlowInk());
+    for (let lane = -2; lane <= 2; lane += 1) {
+      const wave = [];
+      const rz = SEA_POND.rz * (0.18 + Math.abs(lane) * 0.12);
+      for (let i = -16; i <= 16; i += 1) {
+        const q = i / 16;
+        const edge = Math.sqrt(Math.max(0, 1 - q * q));
+        const u = SEA_POND.offset + q * SEA_POND.rx * 0.82;
+        const v = SEA_POND.v + lane * 42 + Math.sin(q * 4.2 + t * 0.45 + lane) * 7 + edge * rz * 0.12;
+        wave.push(projectSeaUv(u, v, baseY + 1));
+      }
+      cadWaveBrokenPolyline(wave, 1, cadSeaPondFlowInk(), lane + 240, 0.22);
+    }
+  }
+
   function cadAddSeaShells(drawables) {
     const bounds = visibleWorldBounds(360);
     const span = seaVisibleVSpan(bounds, 700);
@@ -1983,6 +2157,59 @@
     }
   }
 
+  function cadAddSeaBeyondFeatures(drawables, t) {
+    cadAddSeaForestTrees(drawables, t);
+    cadAddSeaWhiteBuilding(drawables, t);
+  }
+
+  function cadAddSeaForestTrees(drawables, t) {
+    const playerInland = seaDistance(player.x, player.z);
+    if (playerInland < SEA_FOREST_START - 1150) return;
+    const approach = clamp((playerInland - (SEA_FOREST_START - 1150)) / 1250, 0, 1);
+    const bounds = visibleWorldBounds(720);
+    const span = seaVisibleVSpan(bounds, 900);
+    for (let v = Math.floor(span.minV / 126) * 126; v <= span.maxV; v += 126) {
+      for (let row = 0; row < 12; row += 1) {
+        const seed = seaNoize1(v / 94 + row * 1.91, 0, 211);
+        const treeV = v + (seed - 0.5) * 92;
+        const offset = SEA_FOREST_START + row * 148 + seaNoize1(v / 147 + row, 0, 212) * 190;
+        const depth = clamp((offset - SEA_FOREST_START) / Math.max(1, SEA_FOREST_LINK_START - SEA_FOREST_START), 0, 1);
+        const density = clamp(approach * 0.55 + depth * 0.72, 0, 1);
+        if (seed < lerp(0.92, 0.3, density)) continue;
+        if (seaClearingAmount(offset, treeV) > 0.28 || insideSeaPondUv(offset, treeV, 110)) continue;
+        const house = seaWhiteBuildingCenter();
+        const world = seaPoint(offset, treeV);
+        if (distance(world.x, world.z, house.x, house.z) < 300) continue;
+        const emerge = clamp(0.48 + density * 0.72, 0.48, 1.15);
+        const tree = {
+          x: world.x,
+          z: world.z,
+          height: (260 + seed * 280 + row * 5) * emerge,
+          crown: (68 + seaNoize1(seed * 13 + row, 0, 213) * 86) * emerge,
+          lean: (seaNoize1(seed * 17, 0, 214) - 0.5) * 0.32,
+          phase: seed * Math.PI * 2,
+          kind: seaNoize1(seed * 23, 0, 215) > 0.58 ? "cedar" : "broadleaf",
+          widthScale: 1.22 + seaNoize1(seed * 29 + row, 0, 216) * 1.45,
+        };
+        const top = project(tree.x, tree.z, tree.height);
+        const base = project(tree.x, tree.z);
+        if (!onScreen(top, 420) && !onScreen(base, 260)) continue;
+        drawables.push({ sort: tree.x + tree.z + 25, draw: () => cadDrawTree(tree, t) });
+      }
+    }
+  }
+
+  function cadAddSeaWhiteBuilding(drawables, t) {
+    const c = seaWhiteBuildingCenter();
+    const base = project(c.x, c.z);
+    const top = project(c.x, c.z, SEA_WHITE_HOUSE.h + 46);
+    if (!onScreen(base, 260) && !onScreen(top, 260)) return;
+    drawables.push({
+      sort: c.x + c.z + SEA_WHITE_HOUSE.d * 0.5,
+      draw: () => cadDrawSeaWhiteBuilding(t),
+    });
+  }
+
   function cadDrawTinyShell(x, z, seed) {
     const p = project(x, z, 1.5);
     const s = viewScale * (p.projScale || 1) * (0.42 + seed * 0.28);
@@ -2020,6 +2247,43 @@
       const b = pts[Math.floor(seaNoize1(seed * 37, 0, 186) * pts.length)];
       cadLine(a.x, a.y, b.x, b.y, 1, cadStoneLineInk());
     }
+  }
+
+  function cadDrawSeaWhiteBuilding(t) {
+    const c = seaWhiteBuildingCenter();
+    const lineInk = cadSeaWhiteLineInk();
+    const w = SEA_WHITE_HOUSE.w;
+    const d = SEA_WHITE_HOUSE.d;
+    const h = SEA_WHITE_HOUSE.h;
+    cadIsoBox(c.x, c.z, w, d, h, cadSeaWhiteWallInk(), cadSeaWhiteSideInk(), null, lineInk);
+    cadDrawRoof(c.x, c.z, w + 30, d + 24, h + 4, 30, cadSeaWhiteRoofInk(), lineInk);
+    cadDrawRoofFascia(c.x, c.z, w + 30, d + 24, h + 4, 10, cadSeaWhiteRoofInk(), lineInk);
+
+    const frontZ = c.z + d / 2 + 1;
+    cadFaceRect(c.x - 32, c.x + 30, frontZ, 0, 102, cadSeaWhiteDoorInk(), lineInk);
+    const step = w / 5.2;
+    for (let i = -2; i <= 2; i += 1) {
+      if (i === 0) continue;
+      const wx = c.x + i * step * 0.78;
+      cadFaceRect(wx - 20, wx + 20, frontZ, 118, 178, cadSeaWhiteGlassInk(), lineInk);
+    }
+    const sideX = c.x + w / 2 + 1;
+    for (let i = 0; i < 3; i += 1) {
+      const wz = c.z - d * 0.28 + i * d * 0.28;
+      cadSideFaceRect(sideX, wz - 17, wz + 17, 94, 164, cadSeaWhiteGlassInk(), lineInk);
+    }
+
+    const door = seaWhiteBuildingDoor();
+    const mat = [
+      project(door.x - 46, door.z + 4, 1),
+      project(door.x + 46, door.z + 4, 1),
+      project(door.x + 58, door.z + 78, 1),
+      project(door.x - 58, door.z + 78, 1),
+    ];
+    cadFillPolygon(mat, cadSeaPlazaInk());
+    cadPolygon(mat, 1, false, cadSeaSandLineInk());
+    const glint = project(c.x - 76, frontZ + 2, 192 + Math.sin(t * 0.9) * 3);
+    cadLine(glint.x - 18 * viewScale, glint.y, glint.x + 18 * viewScale, glint.y - 8 * viewScale, 1, lineInk);
   }
 
   function cadAddSeaSilhouettes(drawables, t) {
@@ -2078,6 +2342,54 @@
 
   function cadSeaHillGrassInk(p, seed) {
     return colorMode === "mono" ? 0 : cadAtmosphericInk(SEA_HILL_LINE_INK, p, seed, 0.72);
+  }
+
+  function cadSeaPlazaInk() {
+    return colorMode === "mono" ? 255 : SEA_PLAZA_INK;
+  }
+
+  function cadSeaPondInk() {
+    return colorMode === "mono" ? 255 : SEA_POND_INK;
+  }
+
+  function cadSeaPondFlowInk() {
+    return colorMode === "mono" ? 0 : SEA_POND_FLOW_INK;
+  }
+
+  function cadSeaWhiteWallInk() {
+    return colorMode === "mono" ? 255 : SEA_WHITE_WALL_INK;
+  }
+
+  function cadSeaWhiteSideInk() {
+    return colorMode === "mono" ? 255 : SEA_WHITE_SIDE_INK;
+  }
+
+  function cadSeaWhiteRoofInk() {
+    return colorMode === "mono" ? 255 : SEA_WHITE_ROOF_INK;
+  }
+
+  function cadSeaWhiteGlassInk() {
+    return colorMode === "mono" ? 255 : SEA_WHITE_GLASS_INK;
+  }
+
+  function cadSeaWhiteDoorInk() {
+    return colorMode === "mono" ? 0 : [196, 199, 184];
+  }
+
+  function cadSeaWhiteLineInk() {
+    return colorMode === "mono" ? 0 : [64, 75, 68];
+  }
+
+  function cadTropicalJuiceInk() {
+    return colorMode === "mono" ? 255 : TROPICAL_JUICE_INK;
+  }
+
+  function cadTropicalJuiceLightInk() {
+    return colorMode === "mono" ? 255 : TROPICAL_JUICE_LIGHT_INK;
+  }
+
+  function cadTropicalStrawInk() {
+    return colorMode === "mono" ? 0 : TROPICAL_STRAW_INK;
   }
 
   function cadSeaShellInk(seed) {
@@ -4093,6 +4405,100 @@
     ], 2);
   }
 
+  function cadDrawSeaHouseInterior(t) {
+    const floorInk = colorMode === "mono" ? 255 : [228, 221, 184];
+    const wallInk = colorMode === "mono" ? 255 : [239, 238, 222];
+    const lineInk = cadSeaWhiteLineInk();
+    const floor = [
+      projectRoom(-240, -170),
+      projectRoom(240, -170),
+      projectRoom(240, 205),
+      projectRoom(-240, 205),
+    ];
+    cadFillPolygon(floor, floorInk);
+    cadPolygon(floor, 2, false, lineInk);
+    for (let x = -220; x <= 220; x += 44) {
+      cadLine(projectRoom(x, -150).x, projectRoom(x, -150).y, projectRoom(x, 185).x, projectRoom(x, 185).y, 1, cadSeaSandLineInk());
+    }
+    for (let z = -150; z <= 185; z += 44) {
+      cadLine(projectRoom(-220, z).x, projectRoom(-220, z).y, projectRoom(220, z).x, projectRoom(220, z).y, 1, cadSeaSandLineInk());
+    }
+
+    const back = [
+      projectRoom(-240, -170, 0),
+      projectRoom(240, -170, 0),
+      projectRoom(240, -170, 132),
+      projectRoom(-240, -170, 132),
+    ];
+    cadFillPolygon(back, wallInk);
+    cadPolygon(back, 2, false, lineInk);
+    for (let i = 0; i < 4; i += 1) {
+      const x1 = -196 + i * 104;
+      const window = [
+        projectRoom(x1, -171, 28),
+        projectRoom(x1 + 70, -171, 28),
+        projectRoom(x1 + 70, -171, 108),
+        projectRoom(x1, -171, 108),
+      ];
+      cadFillPolygon(window, cadSeaWhiteGlassInk());
+      cadPolygon(window, 1, false, lineInk);
+      const mid = projectRoom(x1 + 35, -172, 28);
+      const top = projectRoom(x1 + 35, -172, 108);
+      cadLine(mid.x, mid.y, top.x, top.y, 1, lineInk);
+    }
+
+    const counter = [
+      projectRoom(-92, 8, 0),
+      projectRoom(74, 8, 0),
+      projectRoom(98, 54, 0),
+      projectRoom(-70, 54, 0),
+    ];
+    cadFillPolygon(counter, colorMode === "mono" ? 255 : [222, 213, 178]);
+    cadPolygon(counter, 1, false, lineInk);
+    const top = [
+      projectRoom(-92, 8, 36),
+      projectRoom(74, 8, 36),
+      projectRoom(98, 54, 36),
+      projectRoom(-70, 54, 36),
+    ];
+    cadFillPolygon(top, colorMode === "mono" ? 255 : [240, 232, 199]);
+    cadPolygon(top, 1, false, lineInk);
+
+    cadDrawTropicalJuice(-42, 18, t);
+    const exitA = projectRoom(-50, 205, 0);
+    const exitB = projectRoom(50, 205, 0);
+    cadDashLine(exitA.x, exitA.y, exitB.x, exitB.y, 10, 8, 2, lineInk);
+  }
+
+  function cadDrawTropicalJuice(x, z, t) {
+    const p = projectRoom(x, z, 54);
+    const s = viewScale;
+    const glass = [
+      { x: p.x - 16 * s, y: p.y - 36 * s },
+      { x: p.x + 16 * s, y: p.y - 36 * s },
+      { x: p.x + 11 * s, y: p.y + 8 * s },
+      { x: p.x - 11 * s, y: p.y + 8 * s },
+    ];
+    cadFillPolygon(glass, colorMode === "mono" ? 255 : [231, 248, 238]);
+    cadPolygon(glass, 1, false, cadSeaWhiteLineInk());
+    const juice = [
+      { x: p.x - 13 * s, y: p.y - 22 * s },
+      { x: p.x + 13 * s, y: p.y - 22 * s },
+      { x: p.x + 9 * s, y: p.y + 5 * s },
+      { x: p.x - 9 * s, y: p.y + 5 * s },
+    ];
+    cadFillPolygon(juice, cadTropicalJuiceInk());
+    cadEllipse(p.x, p.y - 24 * s, 13 * s, 4 * s, true, 1, cadTropicalJuiceLightInk());
+    cadLine(p.x + 4 * s, p.y - 42 * s, p.x + 30 * s, p.y - 74 * s, 2, cadTropicalStrawInk());
+    const umbY = p.y - 74 * s + Math.sin(t * 1.1) * s;
+    cadFillPolygon([
+      { x: p.x + 18 * s, y: umbY },
+      { x: p.x + 42 * s, y: umbY - 8 * s },
+      { x: p.x + 33 * s, y: umbY + 12 * s },
+    ], cadFlowerInk(0.93));
+    cadLine(p.x + 30 * s, p.y - 74 * s, p.x + 34 * s, p.y - 40 * s, 1, cadTropicalStrawInk());
+  }
+
   function cadIsoBox(x, z, w, d, h, wallInk = null, sideInk = null, topInk = null, lineInk = 0) {
     const p0 = project(x - w / 2, z - d / 2, 0);
     const p1 = project(x + w / 2, z - d / 2, 0);
@@ -4236,7 +4642,7 @@
     }
 
     for (const memory of memories) {
-      if (memory.interior || memory.collected) continue;
+      if (memoryInterior(memory) || memory.collected) continue;
       const p = project(memory.x, memory.z, 14);
       if (!onScreen(p, 110)) continue;
       drawables.push({
@@ -4951,7 +5357,7 @@
       draw: () => drawInteriorBath(t),
     });
     for (const memory of memories) {
-      if (!memory.interior || memory.collected) continue;
+      if (memoryInterior(memory) !== interiorKind || memory.collected) continue;
       drawables.push({
         sort: memory.x + memory.z + 15,
         draw: () => drawInteriorWisp(memory.x, memory.z, t),
@@ -5357,9 +5763,58 @@
     return project(p.x, p.z, y);
   }
 
+  function cadSeaEllipseUvPoints(offset, vCenter, rx, rz, y = 0, steps = 40) {
+    const pts = [];
+    for (let i = 0; i < steps; i += 1) {
+      const a = (i / steps) * Math.PI * 2;
+      const v = vCenter + Math.sin(a) * rz;
+      const u = seaCoastU(v, 0) + offset + Math.cos(a) * rx;
+      pts.push(projectSeaUv(u, v, y));
+    }
+    return pts;
+  }
+
   function seaHillHeight(offset, v) {
     const rise = Math.max(0, offset - SEA_HILL_START);
     return 16 + rise * 0.16 + seaNoize1(v / 180 + offset / 260, 0, 12) * 80;
+  }
+
+  function seaClearingAmount(offset, v) {
+    const dx = (offset - SEA_PLAZA.offset) / SEA_PLAZA.rx;
+    const dz = (v - SEA_PLAZA.v) / SEA_PLAZA.rz;
+    return 1 - Math.sqrt(dx * dx + dz * dz);
+  }
+
+  function insideSeaPondUv(offset, v, padding = 0) {
+    const dx = (offset - SEA_POND.offset) / (SEA_POND.rx + padding);
+    const dz = (v - SEA_POND.v) / (SEA_POND.rz + padding);
+    return dx * dx + dz * dz < 1;
+  }
+
+  function insideSeaPondWorld(x, z, padding = 0) {
+    return insideSeaPondUv(seaDistance(x, z), seaV(x, z), padding);
+  }
+
+  function seaWhiteBuildingCenter() {
+    return seaPoint(SEA_WHITE_HOUSE.offset, SEA_WHITE_HOUSE.v);
+  }
+
+  function seaWhiteBuildingDoor() {
+    const c = seaWhiteBuildingCenter();
+    return { x: c.x - 8, z: c.z + SEA_WHITE_HOUSE.d / 2 + 42 };
+  }
+
+  function insideSeaWhiteBuilding(x, z, padding = 0) {
+    const c = seaWhiteBuildingCenter();
+    return (
+      Math.abs(x - c.x) < SEA_WHITE_HOUSE.w * 0.5 + padding &&
+      Math.abs(z - c.z) < SEA_WHITE_HOUSE.d * 0.5 + padding
+    );
+  }
+
+  function nearSeaWhiteBuildingDoor(x, z, radius = 52) {
+    const door = seaWhiteBuildingDoor();
+    return distance(x, z, door.x, door.z) < radius;
   }
 
   function seaNoize1(value, t = 0, salt = 0) {
