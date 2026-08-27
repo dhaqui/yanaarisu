@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Shadow Inn: Yanaarisu Forest</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./styles.css?v=smoke-slight-alpha-1" />
+  </head>
+  <body data-submission="true">
+    <main id="game-shell" data-submission="true" aria-label="Shadow Inn: Yanaarisu Forest">
+      <canvas id="game-canvas"></canvas>
+      <div class="mist mist-a"></div>
+      <div class="mist mist-b"></div>
+      <section id="hud" aria-live="polite">
+        <div class="hud-title">Shadow Inn: Yanaarisu Forest</div>
+        <div id="memory-count">Fragments 0 / 7</div>
+        <div id="place-name">Yanaarisu Forest</div>
+        <div id="dream-line"></div>
+      </section>
+      <div id="mode-controls" aria-label="Display mode">
+        <div class="control-row" role="group" aria-label="View">
+          <button type="button" data-projection-mode="perspective" aria-pressed="true">Persp</button>
+          <button type="button" data-projection-mode="axonometric" aria-pressed="false">Axon</button>
+        </div>
+        <div class="control-row" role="group" aria-label="Color">
+          <button type="button" data-color-mode="color" aria-pressed="true">Color</button>
+          <button type="button" data-color-mode="mono" aria-pressed="false">Mono</button>
+        </div>
+        <div class="control-row" role="group" aria-label="Language">
+          <button type="button" data-language-mode="ja" aria-pressed="false">JP</button>
+          <button type="button" data-language-mode="en" aria-pressed="true">English</button>
+        </div>
+        <div class="control-row stage-row" role="group" aria-label="Stage">
+          <button type="button" data-stage-mode="forest" aria-pressed="true">Forest</button>
+          <button type="button" data-stage-mode="sea" aria-pressed="false">Sea</button>
+          <button type="button" data-stage-mode="burnt" aria-pressed="false">Ash</button>
+          <button type="button" data-stage-mode="ruins" aria-pressed="false">Ruin</button>
+          <button type="button" data-stage-mode="theater" aria-pressed="false">Stage</button>
+        </div>
+        <div class="control-row" role="group" aria-label="Walking">
+          <button type="button" data-auto-mode="manual" aria-pressed="false">Manual</button>
+          <button type="button" data-auto-mode="auto" aria-pressed="true">Auto</button>
+        </div>
+      </div>
+      <nav id="touch-controls" aria-label="Move">
+        <button type="button" data-dir="up" aria-label="Up">▲</button>
+        <button type="button" data-dir="left" aria-label="Left">◀</button>
+        <button type="button" data-dir="right" aria-label="Right">▶</button>
+        <button type="button" data-dir="down" aria-label="Down">▼</button>
+      </nav>
+    </main>
+    <script src="./game.js?v=smoke-slight-alpha-1"></script>
+  </body>
+</html>

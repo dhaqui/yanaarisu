@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>影の湯宿 ヤナアリスの森</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="./styles.css?v=mode-ui-lang-1" />
+    <link rel="stylesheet" href="./styles.css?v=smoke-slight-alpha-1" />
   </head>
   <body>
     <main id="game-shell" aria-label="影の湯宿 ヤナアリスの森">
@@ -31,9 +31,12 @@
           <button type="button" data-language-mode="ja" aria-pressed="true">日本語</button>
           <button type="button" data-language-mode="en" aria-pressed="false">EN</button>
         </div>
-        <div class="control-row" role="group" aria-label="ステージ">
+        <div class="control-row stage-row" role="group" aria-label="ステージ">
           <button type="button" data-stage-mode="forest" aria-pressed="true">森</button>
           <button type="button" data-stage-mode="sea" aria-pressed="false">海</button>
+          <button type="button" data-stage-mode="burnt" aria-pressed="false">焼</button>
+          <button type="button" data-stage-mode="ruins" aria-pressed="false">廃</button>
+          <button type="button" data-stage-mode="theater" aria-pressed="false">劇</button>
         </div>
         <div class="control-row" role="group" aria-label="歩行">
           <button type="button" data-auto-mode="manual" aria-pressed="false">手動</button>
@@ -47,6 +50,6 @@
         <button type="button" data-dir="down" aria-label="下">▼</button>
       </nav>
     </main>
-    <script src="./game.js?v=sea-distant-forest-1"></script>
+    <script src="./game.js?v=smoke-slight-alpha-1"></script>
   </body>
 </html>

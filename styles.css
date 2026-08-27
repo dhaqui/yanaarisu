@@ -113,6 +113,22 @@ canvas {
   gap: 0.26rem;
 }
 
+#game-shell.submission-mode #mode-controls,
+#game-shell.submission-mode #touch-controls {
+  opacity: 0;
+  pointer-events: none;
+}
+
+#game-shell.submission-mode #hud {
+  width: min(23rem, calc(100vw - 1.5rem));
+  border-color: rgba(0, 0, 0, 0.12);
+  background: rgba(255, 255, 255, 0.82);
+}
+
+#game-shell.submission-mode #memory-count {
+  display: none;
+}
+
 .control-row {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -120,6 +136,10 @@ canvas {
   border-radius: 6px;
   overflow: hidden;
   background: #fff;
+}
+
+.control-row.stage-row {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
 .control-row button {
@@ -135,6 +155,11 @@ canvas {
   letter-spacing: 0;
   cursor: pointer;
   white-space: nowrap;
+}
+
+.control-row.stage-row button {
+  font-size: 0.62rem;
+  padding-inline: 0.12rem;
 }
 
 .control-row button + button {

@@ -13,6 +13,16 @@
   const autoButtons = Array.from(document.querySelectorAll("[data-auto-mode]"));
   const figureStudyPanel = document.getElementById("figure-study-panel");
   const touchControls = document.getElementById("touch-controls");
+  const SUBMISSION_MODE = (() => {
+    const search = window.location && window.location.search ? window.location.search : "";
+    const path = window.location && window.location.pathname ? window.location.pathname : "";
+    return (
+      (document.body && document.body.dataset.submission === "true") ||
+      (gameShell && gameShell.dataset.submission === "true") ||
+      /(?:[?&]submission(?:=1|=true)?(?:&|$))/.test(search) ||
+      /(?:^|\/)submission\.html$/.test(path)
+    );
+  })();
 
   const WORLD_LIMIT = 1450;
   const WORLD_SPAWN = 1360;
@@ -34,6 +44,28 @@
   const SEA_PLAZA = { offset: 2240, v: 270, rx: 430, rz: 300 };
   const SEA_POND = { offset: 2620, v: -270, rx: 320, rz: 205 };
   const SEA_WHITE_HOUSE = { offset: 2260, v: 330, w: 292, d: 218, h: 224 };
+  const STAGE_MODES = ["forest", "sea", "burnt", "ruins", "theater"];
+  const MUSEUM = { x: -845, z: 690, w: 430, d: 318, h: 356 };
+  const BURNT_HOUSE_SITES = [
+    { x: -360, z: -96, w: 360, d: 258, h: 172, seed: 1 },
+    { x: 820, z: -650, w: 430, d: 286, h: 194, seed: 2 },
+    { x: -1320, z: -980, w: 500, d: 320, h: 184, seed: 3 },
+    { x: 1580, z: 920, w: 560, d: 346, h: 210, seed: 4 },
+    { x: -2140, z: 240, w: 460, d: 300, h: 164, seed: 5 },
+    { x: 2260, z: -180, w: 520, d: 330, h: 198, seed: 6 },
+  ];
+  const BURNT_TREE_GROVES = [
+    { x: -760, z: -720, strength: 0.58, radius: 560 },
+    { x: 960, z: -1160, strength: 0.48, radius: 520 },
+    { x: -1520, z: 920, strength: 0.54, radius: 620 },
+    { x: 1860, z: 1320, strength: 0.42, radius: 600 },
+    { x: 260, z: 1380, strength: 0.36, radius: 460 },
+    { x: -2440, z: -120, strength: 0.46, radius: 560 },
+  ];
+  const OPEN_STAGE_LIMIT = 3000;
+  const BURNT_LIMIT = 3200;
+  const RUINS_LIMIT = 3000;
+  const THEATER_LIMIT = 1280;
   const ACTIVE_FIGURE_VARIANT = 5;
   const SHOW_FIGURE_STUDY_PANEL = false;
   const FIGURE_VARIANTS = [
@@ -97,6 +129,28 @@
   const INN_LINE_INK = [62, 48, 38];
   const INN_WINDOW_INK = [194, 220, 216];
   const INN_DOOR_INK = [74, 54, 39];
+  const MUSEUM_WALL_INK = [232, 231, 219];
+  const MUSEUM_SIDE_INK = [198, 202, 192];
+  const MUSEUM_ROOF_INK = [206, 207, 196];
+  const MUSEUM_STONE_INK = [162, 160, 149];
+  const MUSEUM_GLASS_INK = [188, 214, 211];
+  const BURNT_GROUND_INK = [197, 174, 139];
+  const BURNT_ASH_INK = [92, 84, 75];
+  const BURNT_CHAR_INK = [32, 27, 24];
+  const BURNT_EMBER_INK = [158, 57, 36];
+  const BURNT_SKY_INK = [47, 44, 45];
+  const BURNT_SMOKE_INK = [96, 91, 88];
+  const BURNT_FIRE_INK = [211, 72, 38];
+  const BURNT_FIRE_LIGHT_INK = [246, 163, 62];
+  const RUINS_GROUND_INK = [183, 178, 158];
+  const RUINS_WALL_INK = [206, 202, 186];
+  const RUINS_SIDE_INK = [155, 151, 136];
+  const RUINS_SHADOW_INK = [92, 89, 82];
+  const THEATER_FLOOR_INK = [176, 127, 86];
+  const THEATER_BACK_INK = [196, 180, 150];
+  const THEATER_CURTAIN_INK = [112, 48, 52];
+  const THEATER_GOLD_INK = [210, 170, 82];
+  const THEATER_PROP_INK = [226, 216, 190];
   const PERSPECTIVE_FOCAL = 880;
   const PERSPECTIVE_DEPTH = 0.46;
   const FLOWER_INKS = [
@@ -113,13 +167,16 @@
   const I18N = {
     ja: {
       title: "影の湯宿 ヤナアリスの森",
-      seaTitle: "Yanaarisuの海",
+      seaTitle: "ヤナアリスの海",
+      burntTitle: "ヤナアリスの焼け野原",
+      ruinsTitle: "ヤナアリスの廃墟",
+      theaterTitle: "ヤナアリスの劇場",
       memoryLabel: "夢片",
       controls: {
         projection: { perspective: "透視", axonometric: "軸測" },
         color: { color: "カラー", mono: "白黒" },
         language: { ja: "日本語", en: "EN" },
-        stage: { forest: "森", sea: "海" },
+        stage: { forest: "森", sea: "海", burnt: "焼", ruins: "廃", theater: "劇" },
         walk: { manual: "手動", auto: "自動" },
       },
       aria: {
@@ -135,41 +192,77 @@
         "ラオコーンの空地": "ラオコーンの空地",
         "温泉宿": "温泉宿",
         "温泉宿の玄関": "温泉宿の玄関",
+        "ヤナアリス美術館": "ヤナアリス美術館",
+        "美術館の中": "美術館の中",
         "深い森": "深い森",
         "石橋": "石橋",
         "石と橋": "石と橋",
         "内湯": "内湯",
-        "Yanaarisuの海": "Yanaarisuの海",
+        "Yanaarisuの海": "ヤナアリスの海",
+        "ヤナアリスの海": "ヤナアリスの海",
         "浜辺": "浜辺",
-        "Yanaarisuの丘": "Yanaarisuの丘",
+        "Yanaarisuの丘": "ヤナアリスの丘",
+        "ヤナアリスの丘": "ヤナアリスの丘",
         "丘の森": "丘の森",
-        "Yanaarisuの広場": "Yanaarisuの広場",
+        "Yanaarisuの広場": "ヤナアリスの広場",
+        "ヤナアリスの広場": "ヤナアリスの広場",
         "大きな池": "大きな池",
         "白い建物": "白い建物",
         "白い建物の中": "白い建物の中",
         "潮だまり": "潮だまり",
+        "Yanaarisuの焼け野原": "ヤナアリスの焼け野原",
+        "ヤナアリスの焼け野原": "ヤナアリスの焼け野原",
+        "焼け残った丘": "焼け残った丘",
+        "灰の道": "灰の道",
+        "燃えている残骸": "燃えている残骸",
+        "倒れた人影": "倒れた人影",
+        "黒い焼け跡": "黒い焼け跡",
+        "遠い焼け跡": "遠い焼け跡",
+        "沈んだ外壁": "沈んだ外壁",
+        "焼けた家屋": "焼けた家屋",
+        "崩れた屋根": "崩れた屋根",
+        "Yanaarisuの廃墟": "ヤナアリスの廃墟",
+        "ヤナアリスの廃墟": "ヤナアリスの廃墟",
+        "崩れた回廊": "崩れた回廊",
+        "廃墟の中庭": "廃墟の中庭",
+        "遠い列柱": "遠い列柱",
+        "沈んだ広間": "沈んだ広間",
+        "崩れた塔": "崩れた塔",
+        "Yanaarisuの劇場": "ヤナアリスの劇場",
+        "ヤナアリスの劇場": "ヤナアリスの劇場",
+        "舞台上の舞台": "舞台上の舞台",
+        "役者の影": "役者の影",
       },
       lines: {
         autoOn: "影は、行き先を決めないまま歩きはじめる。",
         autoOff: "影は、足元の草を見て立ち止まる。",
         innEnter: "戸が開いた気配だけがして、影は宿の中へすべり込む。",
         innExit: "暖簾を抜けると、外の霧が一枚増えている。",
+        museumEnter: "大きな白い扉の内側で、石と絵だけが目を開けている。",
+        museumExit: "美術館を出ると、森の湿り気が額縁のように戻ってくる。",
         seaHouseEnter: "白い建物の中は、冷たい果汁の匂いがする。",
         seaHouseExit: "外へ戻ると、丘の草が海の方へ倒れている。",
         seaToForest: "丘の森を抜けると、いつのまにかヤナアリスの森だった。",
+        submissionOpen: "影は、審査員の時間を借りて、夢の道順を思い出す。",
         stageForest: "影は、湿った森の方へ戻る。",
         stageSea: "影は、斜め左にひらけた海の音を聞く。",
+        stageBurnt: "影は、灰の匂いがまだ温かい野原へ出る。",
+        stageRuins: "影は、崩れた壁が空を支える場所へ入る。",
+        stageTheater: "影は、舞台の上に置かれたもう一つの舞台へ向かう。",
       },
     },
     en: {
       title: "Shadow Inn: Yanaarisu Forest",
       seaTitle: "Yanaarisu Sea",
+      burntTitle: "Yanaarisu Burnt Field",
+      ruinsTitle: "Yanaarisu Ruins",
+      theaterTitle: "Yanaarisu Theater",
       memoryLabel: "Fragments",
       controls: {
         projection: { perspective: "Persp", axonometric: "Axon" },
         color: { color: "Color", mono: "Mono" },
         language: { ja: "JP", en: "English" },
-        stage: { forest: "Forest", sea: "Sea" },
+        stage: { forest: "Forest", sea: "Sea", burnt: "Ash", ruins: "Ruin", theater: "Stage" },
         walk: { manual: "Manual", auto: "Auto" },
       },
       aria: {
@@ -185,30 +278,63 @@
         "ラオコーンの空地": "Laocoon Clearing",
         "温泉宿": "Hot Spring Inn",
         "温泉宿の玄関": "Inn Entrance",
+        "ヤナアリス美術館": "Yanaarisu Museum",
+        "美術館の中": "Inside the Museum",
         "深い森": "Deep Forest",
         "石橋": "Stone Bridge",
         "石と橋": "Stones and Bridge",
         "内湯": "Inner Bath",
         "Yanaarisuの海": "Yanaarisu Sea",
+        "ヤナアリスの海": "Yanaarisu Sea",
         "浜辺": "Beach",
         "Yanaarisuの丘": "Yanaarisu Hill",
+        "ヤナアリスの丘": "Yanaarisu Hill",
         "丘の森": "Hill Forest",
         "Yanaarisuの広場": "Yanaarisu Plaza",
+        "ヤナアリスの広場": "Yanaarisu Plaza",
         "大きな池": "Large Pond",
         "白い建物": "White Building",
         "白い建物の中": "Inside the White Building",
         "潮だまり": "Tide Pool",
+        "Yanaarisuの焼け野原": "Yanaarisu Burnt Field",
+        "ヤナアリスの焼け野原": "Yanaarisu Burnt Field",
+        "焼け残った丘": "Scorched Hill",
+        "灰の道": "Ash Path",
+        "燃えている残骸": "Burning Remains",
+        "倒れた人影": "Fallen Silhouettes",
+        "黒い焼け跡": "Black Scorch",
+        "遠い焼け跡": "Distant Scorch",
+        "沈んだ外壁": "Sunken Outer Wall",
+        "焼けた家屋": "Burnt House",
+        "崩れた屋根": "Collapsed Roof",
+        "Yanaarisuの廃墟": "Yanaarisu Ruins",
+        "ヤナアリスの廃墟": "Yanaarisu Ruins",
+        "崩れた回廊": "Collapsed Arcade",
+        "廃墟の中庭": "Ruined Courtyard",
+        "遠い列柱": "Distant Colonnade",
+        "沈んだ広間": "Sunken Hall",
+        "崩れた塔": "Collapsed Tower",
+        "Yanaarisuの劇場": "Yanaarisu Theater",
+        "ヤナアリスの劇場": "Yanaarisu Theater",
+        "舞台上の舞台": "Stage Upon Stage",
+        "役者の影": "Actor Shadows",
       },
       lines: {
         autoOn: "The shadow begins walking without deciding where to go.",
         autoOff: "The shadow stops and looks down at the grass.",
         innEnter: "Only the feeling of a door opening remains as the shadow slips into the inn.",
         innExit: "Passing through the curtain, the mist outside seems to have gained another layer.",
+        museumEnter: "Behind the large white door, only stone and paintings have their eyes open.",
+        museumExit: "Leaving the museum, the forest damp returns like a frame around the air.",
         seaHouseEnter: "Inside the white building, the air smells of cold fruit juice.",
         seaHouseExit: "Outside again, the hill grass leans toward the sea.",
         seaToForest: "Beyond the hill forest, the path has quietly become Yanaarisu Forest.",
+        submissionOpen: "The shadow borrows the jury's time and remembers the route of the dream.",
         stageForest: "The shadow returns toward the damp forest.",
         stageSea: "The shadow listens to the sea opening on the diagonal left.",
+        stageBurnt: "The shadow enters a field where the smell of ash is still warm.",
+        stageRuins: "The shadow steps into a place where broken walls hold up the sky.",
+        stageTheater: "The shadow approaches another stage placed on top of the stage.",
       },
     },
   };
@@ -227,7 +353,7 @@
   let interiorKind = "inn";
   let projectionMode = "perspective";
   let colorMode = "color";
-  let languageMode = "ja";
+  let languageMode = SUBMISSION_MODE ? "en" : "ja";
   let stageMode = "forest";
   let cadImage = null;
   let cadPixels = null;
@@ -261,6 +387,9 @@
   const stagePositions = {
     forest: { x: player.x, z: player.z, facing: player.facing },
     sea: { x: seaPoint(310, 95).x, z: seaPoint(310, 95).z, facing: -0.35 },
+    burnt: { x: -140, z: 180, facing: 0.18 },
+    ruins: { x: -180, z: 260, facing: 0.08 },
+    theater: { x: -260, z: 350, facing: -0.08 },
   };
 
   const camera = {
@@ -278,6 +407,9 @@
     lastX: player.x,
     lastZ: player.z,
   };
+  const submissionGuide = {
+    index: 0,
+  };
 
   const rng = mulberry32(842017);
   const trees = [];
@@ -290,6 +422,7 @@
     ja: buildMurmurLines(),
     en: buildEnglishMurmurLines(),
   };
+  const STAGE_MURMUR_LINES = buildStageMurmurLines();
   const SHADOW_SPEECH_LINES = {
     ja: buildShadowSpeechLines(),
     en: buildEnglishShadowSpeechLines(),
@@ -380,6 +513,17 @@
       collected: false,
     },
     {
+      id: "museum",
+      interior: "museum",
+      x: 96,
+      z: -72,
+      place: "美術館の中",
+      text: "彫刻の肩に、森で見た影と同じ角度の光が残っている。",
+      placeEn: "Inside the Museum",
+      textEn: "On the sculpture's shoulder, the same angle of light as the forest shadow remains.",
+      collected: false,
+    },
+    {
       id: "bath",
       interior: true,
       x: 112,
@@ -402,6 +546,7 @@
   resize();
   bindInput();
   buildFigureStudyPanel();
+  setupSubmissionMode();
   updateModeControls();
   updateHudText();
   requestAnimationFrame(frame);
@@ -418,6 +563,7 @@
           !isRiver(x, z, 34) &&
           distance(x, z, LAOCOON.x, LAOCOON.z) > 145 &&
           distance(x, z, INN.x, INN.z) > 210 &&
+          distance(x, z, MUSEUM.x, MUSEUM.z) > 310 &&
           distance(x, z, -390, 132) > 110
         ) {
           candidate = { x, z };
@@ -686,7 +832,8 @@
   }
 
   function toggleStageMode() {
-    setStageMode(stageMode === "forest" ? "sea" : "forest");
+    const index = STAGE_MODES.indexOf(stageMode);
+    setStageMode(STAGE_MODES[(index + 1) % STAGE_MODES.length] || "forest");
   }
 
   function toggleAutoWalk() {
@@ -723,7 +870,7 @@
   }
 
   function setStageMode(nextMode) {
-    if (nextMode !== "forest" && nextMode !== "sea") return;
+    if (!isStageMode(nextMode)) return;
     if (stageMode === nextMode) {
       updateModeControls();
       return;
@@ -743,9 +890,9 @@
     player.sitting = false;
     camera.x = player.x;
     camera.z = player.z;
-    currentPlace = stageMode === "sea" ? "Yanaarisuの丘" : "ヤナアリスの森";
+    currentPlace = stagePlace(stageMode);
     resetAutoWalkTarget();
-    showLine(localizedLine(stageMode === "sea" ? "stageSea" : "stageForest"));
+    showLine(localizedLine(stageLineKey(stageMode)));
     updateModeControls();
     updateHudText();
   }
@@ -771,7 +918,7 @@
 
   function updateModeControls() {
     const copy = I18N[languageMode] || I18N.ja;
-    const title = stageMode === "sea" ? copy.seaTitle : copy.title;
+    const title = stageTitle(copy);
     document.documentElement.lang = languageMode;
     document.title = title;
     updateSegmentButtons(projectionButtons, "projectionMode", projectionMode, copy.controls.projection, copy.aria.projection);
@@ -794,7 +941,7 @@
 
   function updateHudText() {
     const copy = I18N[languageMode] || I18N.ja;
-    const title = stageMode === "sea" ? copy.seaTitle : copy.title;
+    const title = stageTitle(copy);
     if (hudTitleEl) hudTitleEl.textContent = title;
     if (memoryCountEl) {
       memoryCountEl.textContent = `${copy.memoryLabel} ${memories.filter((m) => m.collected).length} / ${memories.length}`;
@@ -813,16 +960,76 @@
     return copy.lines[key] || I18N.ja.lines[key] || "";
   }
 
+  function isStageMode(value) {
+    return STAGE_MODES.includes(value);
+  }
+
+  function stageTitle(copy) {
+    if (stageMode === "sea") return copy.seaTitle;
+    if (stageMode === "burnt") return copy.burntTitle;
+    if (stageMode === "ruins") return copy.ruinsTitle;
+    if (stageMode === "theater") return copy.theaterTitle;
+    return copy.title;
+  }
+
+  function stagePlace(stage = stageMode) {
+    if (stage === "sea") return "ヤナアリスの丘";
+    if (stage === "burnt") return "ヤナアリスの焼け野原";
+    if (stage === "ruins") return "ヤナアリスの廃墟";
+    if (stage === "theater") return "ヤナアリスの劇場";
+    return "ヤナアリスの森";
+  }
+
+  function stageLineKey(stage = stageMode) {
+    if (stage === "sea") return "stageSea";
+    if (stage === "burnt") return "stageBurnt";
+    if (stage === "ruins") return "stageRuins";
+    if (stage === "theater") return "stageTheater";
+    return "stageForest";
+  }
+
   function localizedMemoryText(memory) {
     return languageMode === "en" && memory.textEn ? memory.textEn : memory.text;
   }
 
   function currentMurmurLines() {
-    return MURMUR_LINES[languageMode] || MURMUR_LINES.ja;
+    const context = murmurContextKey();
+    const localized = STAGE_MURMUR_LINES[languageMode] || STAGE_MURMUR_LINES.ja;
+    const staged = localized[context] || localized[stageMode] || [];
+    return staged.length ? staged : MURMUR_LINES[languageMode] || MURMUR_LINES.ja;
+  }
+
+  function murmurContextKey() {
+    if (mode !== "world") return interiorKind;
+    return stageMode;
   }
 
   function currentShadowSpeechLines() {
     return SHADOW_SPEECH_LINES[languageMode] || SHADOW_SPEECH_LINES.ja;
+  }
+
+  function setupSubmissionMode() {
+    if (!SUBMISSION_MODE) return;
+    if (gameShell) gameShell.classList.add("submission-mode");
+    stageMode = "forest";
+    mode = "world";
+    interiorKind = "inn";
+    projectionMode = "perspective";
+    colorMode = "color";
+    autoWalk.enabled = true;
+    submissionGuide.index = 0;
+    player.x = -585;
+    player.z = -280;
+    player.vx = 0;
+    player.vz = 0;
+    player.facing = 0.35;
+    player.idleTime = 0;
+    player.sitting = false;
+    camera.x = player.x;
+    camera.z = player.z;
+    currentPlace = "深い森";
+    resetAutoWalkTarget();
+    showLine(localizedLine("submissionOpen"));
   }
 
   function resetAutoWalkTarget() {
@@ -863,7 +1070,10 @@
       updateWorldPlayer(dt);
       camera.x = lerp(camera.x, player.x, 1 - Math.pow(0.001, dt));
       camera.z = lerp(camera.z, player.z, 1 - Math.pow(0.001, dt));
-      if (stageMode === "forest") maybeEnterInn();
+      if (stageMode === "forest") {
+        maybeEnterInn();
+        maybeEnterMuseum();
+      }
       else {
         maybeEnterSeaWhiteBuilding();
         maybeConnectSeaToForest();
@@ -1069,6 +1279,10 @@
         const door = seaWhiteBuildingDoor();
         player.x = door.x;
         player.z = door.z + 72;
+      } else if (leaving === "museum") {
+        const door = museumDoor();
+        player.x = door.x;
+        player.z = door.z + 76;
       } else {
         player.x = INN.x - 12;
         player.z = INN.z + 153;
@@ -1076,7 +1290,7 @@
       player.vx = 0;
       player.vz = 32;
       resetAutoWalkTarget();
-      showLine(localizedLine(leaving === "seaHouse" ? "seaHouseExit" : "innExit"));
+      showLine(localizedLine(leaving === "seaHouse" ? "seaHouseExit" : leaving === "museum" ? "museumExit" : "innExit"));
       interiorKind = "inn";
     }
   }
@@ -1148,8 +1362,13 @@
   }
 
   function chooseAutoWorldTarget() {
+    if (SUBMISSION_MODE && chooseSubmissionWorldTarget()) return;
     if (stageMode === "sea") {
       chooseAutoSeaTarget();
+      return;
+    }
+    if (stageMode === "burnt" || stageMode === "ruins" || stageMode === "theater") {
+      chooseAutoOpenStageTarget();
       return;
     }
     const anchors = [
@@ -1158,6 +1377,7 @@
       { x: riverX(BRIDGE_Z) + BRIDGE_HALF_LENGTH - 38, z: BRIDGE_Z + randRange(-18, 18) },
       { x: POND.x + randRange(-120, 120), z: POND.z + randRange(-84, 84) },
       { x: INN.x - 18 + randRange(-44, 44), z: INN.z + 122 + randRange(18, 64) },
+      { x: MUSEUM.x + randRange(-88, 88), z: MUSEUM.z + MUSEUM.d * 0.5 + randRange(54, 110) },
       { x: -560 + randRange(-210, 210), z: -260 + randRange(-170, 170) },
     ];
     const playerSide = Math.sign(player.x - riverX(player.z)) || 1;
@@ -1186,6 +1406,7 @@
 
   function validAutoWorldTarget(x, z, playerSide) {
     if (stageMode === "sea") return validAutoSeaTarget(x, z);
+    if (stageMode === "burnt" || stageMode === "ruins" || stageMode === "theater") return validAutoOpenStageTarget(x, z);
     if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
     if (distance(player.x, player.z, x, z) < 120) return false;
     if (blockedWorld(x, z)) return false;
@@ -1196,6 +1417,72 @@
     const midZ = (player.z + z) * 0.5;
     if (blockedWorld(midX, midZ) || (isRiver(midX, midZ, 6) && !onBridge(midX, midZ))) return false;
     return true;
+  }
+
+  function chooseAutoOpenStageTarget() {
+    const anchors = openStageAutoAnchors(stageMode);
+    for (let tries = 0; tries < 54; tries += 1) {
+      let target;
+      if (tries < 18 && anchors.length && rng() < 0.7) {
+        const anchor = anchors[Math.floor(rng() * anchors.length)];
+        target = { x: anchor.x + randRange(-anchor.r, anchor.r), z: anchor.z + randRange(-anchor.r, anchor.r) };
+      } else {
+        const angle = player.facing + randRange(-1.9, 1.9) + (rng() > 0.76 ? Math.PI : 0);
+        const radius = stageMode === "theater" ? randRange(240, 820) : randRange(320, 1260);
+        target = { x: player.x + Math.cos(angle) * radius, z: player.z + Math.sin(angle) * radius };
+      }
+      if (!validAutoOpenStageTarget(target.x, target.z)) continue;
+      setAutoTarget("world", target.x, target.z, randRange(4.4, 10.8));
+      return;
+    }
+    const fallbackAngle = player.facing + randRange(-0.75, 0.75);
+    setAutoTarget("world", player.x + Math.cos(fallbackAngle) * 220, player.z + Math.sin(fallbackAngle) * 220, randRange(2.8, 5.4));
+  }
+
+  function openStageAutoAnchors(stage) {
+    if (stage === "burnt") {
+      return [
+        { x: -520, z: -220, r: 210 },
+        { x: 120, z: 120, r: 260 },
+        { x: 560, z: -360, r: 180 },
+        { x: -1420, z: -980, r: 360 },
+        { x: 1380, z: -1120, r: 320 },
+        { x: -1240, z: 1320, r: 350 },
+        { x: 1640, z: 1040, r: 340 },
+        { x: -2260, z: 360, r: 380 },
+        { x: 2200, z: -80, r: 380 },
+        ...BURNT_HOUSE_SITES.map((site) => ({ x: site.x, z: site.z, r: Math.max(site.w, site.d) * 0.42 })),
+      ];
+    }
+    if (stage === "ruins") {
+      return [
+        { x: -280, z: 40, r: 190 },
+        { x: 360, z: -140, r: 230 },
+        { x: 20, z: 420, r: 180 },
+        { x: -1320, z: -840, r: 330 },
+        { x: 1180, z: -820, r: 340 },
+        { x: -1460, z: 1140, r: 360 },
+        { x: 1480, z: 980, r: 350 },
+        { x: 40, z: -1520, r: 340 },
+        { x: -2100, z: 90, r: 380 },
+      ];
+    }
+    if (stage === "theater") {
+      return [
+        { x: -10, z: 36, r: 180 },
+        { x: 260, z: -70, r: 160 },
+        { x: -360, z: 240, r: 120 },
+      ];
+    }
+    return [];
+  }
+
+  function validAutoOpenStageTarget(x, z) {
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
+    if (distance(player.x, player.z, x, z) < 110) return false;
+    if (blockedWorld(x, z)) return false;
+    const limit = stageMode === "burnt" ? BURNT_LIMIT : stageMode === "ruins" ? RUINS_LIMIT : THEATER_LIMIT;
+    return Math.abs(x) < limit && Math.abs(z) < limit;
   }
 
   function chooseAutoSeaTarget() {
@@ -1231,6 +1518,7 @@
   }
 
   function chooseAutoInteriorTarget() {
+    if (SUBMISSION_MODE && chooseSubmissionInteriorTarget()) return;
     for (let tries = 0; tries < 34; tries += 1) {
       const exit = tries < 5 && rng() < 0.36;
       const tx = exit ? randRange(-30, 30) : randRange(-174, 174);
@@ -1240,6 +1528,110 @@
       return;
     }
     setAutoTarget("inn", 0, 132, randRange(2.4, 4.8));
+  }
+
+  function chooseSubmissionWorldTarget() {
+    const route = submissionRoute();
+    for (let guard = 0; guard < route.length + 3; guard += 1) {
+      const step = route[submissionGuide.index % route.length];
+      if (step.switchStage) {
+        setStageMode(step.switchStage);
+        submissionGuide.index += 1;
+        return true;
+      }
+      if (step.interior) {
+        const door = step.interior === "museum" ? museumDoor() : seaWhiteBuildingDoor();
+        setAutoTarget("world", door.x, door.z, step.duration || 3.6);
+        return true;
+      }
+      if (step.stage && step.stage !== stageMode) {
+        setStageMode(step.stage);
+        return true;
+      }
+      const target = resolveSubmissionWorldStep(step);
+      if (!target) {
+        submissionGuide.index += 1;
+        continue;
+      }
+      if (distance(player.x, player.z, target.x, target.z) < (step.radius || 64)) {
+        submissionGuide.index += 1;
+        continue;
+      }
+      setAutoTarget("world", target.x, target.z, step.duration || 7.2);
+      return true;
+    }
+    submissionGuide.index = 0;
+    return false;
+  }
+
+  function chooseSubmissionInteriorTarget() {
+    const route = submissionRoute();
+    for (let guard = 0; guard < route.length + 3; guard += 1) {
+      const step = route[submissionGuide.index % route.length];
+      if (!step.interior) {
+        setAutoTarget("inn", 0, 176, 2.4);
+        return true;
+      }
+      if (step.interior !== interiorKind) {
+        submissionGuide.index += 1;
+        continue;
+      }
+      if (distance(player.roomX, player.roomZ, step.x, step.z) < (step.radius || 34)) {
+        submissionGuide.index += 1;
+        continue;
+      }
+      setAutoTarget("inn", step.x, step.z, step.duration || 4.4);
+      return true;
+    }
+    return false;
+  }
+
+  function submissionRoute() {
+    return [
+      { stage: "forest", x: -585, z: -280, radius: 76, duration: 5.2 },
+      { stage: "forest", x: riverX(BRIDGE_Z) - BRIDGE_HALF_LENGTH + 64, z: BRIDGE_Z + 10, duration: 6.2 },
+      { stage: "forest", x: LAOCOON.x + 12, z: LAOCOON.z + 108, duration: 5.8 },
+      { stage: "forest", door: "museum", radius: 62, duration: 7.2 },
+      { interior: "museum", x: 96, z: -72, radius: 34, duration: 4.8 },
+      { interior: "museum", x: -146, z: 58, radius: 34, duration: 4.8 },
+      { interior: "museum", x: 0, z: 176, radius: 30, duration: 3.2 },
+      { switchStage: "sea" },
+      { stage: "sea", offset: 260, v: 90, duration: 5.8 },
+      { stage: "sea", offset: SEA_PLAZA.offset - 80, v: SEA_PLAZA.v - 40, duration: 7.2 },
+      { stage: "sea", offset: SEA_POND.offset - 300, v: SEA_POND.v + 30, duration: 7.2 },
+      { stage: "sea", door: "seaHouse", radius: 60, duration: 4.2 },
+      { interior: "seaHouse", x: -48, z: -18, radius: 32, duration: 4.8 },
+      { interior: "seaHouse", x: 0, z: 176, radius: 30, duration: 3.2 },
+      { stage: "sea", offset: SEA_FOREST_START - 420, v: 180, duration: 7.2 },
+      { stage: "sea", offset: SEA_FOREST_START + 650, v: 120, duration: 8.4 },
+      { stage: "sea", offset: SEA_FOREST_LINK_START + 70, v: 70, duration: 8.4 },
+      { stage: "forest", x: -560, z: -260, duration: 7.2 },
+      { switchStage: "burnt" },
+      { stage: "burnt", x: -520, z: -220, duration: 6.8 },
+      { stage: "burnt", x: 420, z: 360, duration: 7.4 },
+      { switchStage: "ruins" },
+      { stage: "ruins", x: -280, z: 40, duration: 6.8 },
+      { stage: "ruins", x: 360, z: -140, duration: 7.4 },
+      { switchStage: "theater" },
+      { stage: "theater", x: -40, z: 70, duration: 6.2 },
+      { stage: "theater", x: 306, z: 220, duration: 7.2 },
+      { switchStage: "forest" },
+      { stage: "forest", x: -585, z: -280, radius: 76, duration: 6.2 },
+    ];
+  }
+
+  function resolveSubmissionWorldStep(step) {
+    if (step.door === "seaHouse") return seaWhiteBuildingDoor();
+    if (step.door === "museum") return museumDoor();
+    if (typeof step.offset === "number") return seaPoint(step.offset, step.v || 0);
+    if (typeof step.x === "number" && typeof step.z === "number") return { x: step.x, z: step.z };
+    return null;
+  }
+
+  function setSubmissionRouteIndex(predicate) {
+    const route = submissionRoute();
+    const next = route.findIndex(predicate);
+    if (next >= 0) submissionGuide.index = next;
   }
 
   function setAutoTarget(space, x, z, duration) {
@@ -1281,6 +1673,23 @@
     }
   }
 
+  function maybeEnterMuseum() {
+    if (stageMode !== "forest") return;
+    const door = museumDoor();
+    if (distance(player.x, player.z, door.x, door.z) > 54) return;
+    if (Math.hypot(player.vx, player.vz) < 4 && !autoWalk.enabled) return;
+    mode = "inn";
+    interiorKind = "museum";
+    player.roomX = 0;
+    player.roomZ = 142;
+    player.vx = 0;
+    player.vz = -20;
+    currentPlace = "美術館の中";
+    resetAutoWalkTarget();
+    showLine(localizedLine("museumEnter"));
+    if (SUBMISSION_MODE) setSubmissionRouteIndex((step) => step.interior === "museum");
+  }
+
   function maybeEnterSeaWhiteBuilding() {
     if (stageMode !== "sea") return;
     if (!nearSeaWhiteBuildingDoor(player.x, player.z, 50)) return;
@@ -1294,6 +1703,7 @@
     currentPlace = "白い建物の中";
     resetAutoWalkTarget();
     showLine(localizedLine("seaHouseEnter"));
+    if (SUBMISSION_MODE) setSubmissionRouteIndex((step) => step.interior === "seaHouse");
   }
 
   function maybeConnectSeaToForest() {
@@ -1313,6 +1723,7 @@
     camera.x = player.x;
     camera.z = player.z;
     currentPlace = "ヤナアリスの森";
+    if (SUBMISSION_MODE) setSubmissionRouteIndex((step) => step.stage === "forest" && step.x === -560);
     resetAutoWalkTarget();
     showLine(localizedLine("seaToForest"));
     updateModeControls();
@@ -1323,11 +1734,16 @@
       updateSeaPlacesAndMemories();
       return;
     }
+    if (stageMode === "burnt" || stageMode === "ruins" || stageMode === "theater") {
+      updateOpenStagePlacesAndMemories();
+      return;
+    }
     let nearest = { d: Infinity, name: "ヤナアリスの森" };
     const places = [
       { x: riverX(player.z), z: player.z, name: "逆流する川" },
       { x: LAOCOON.x, z: LAOCOON.z, name: "ラオコーンの空地" },
       { x: INN.x, z: INN.z, name: "温泉宿" },
+      { x: MUSEUM.x, z: MUSEUM.z + 120, name: "ヤナアリス美術館" },
       { x: -560, z: -260, name: "深い森" },
       { x: riverX(BRIDGE_Z), z: BRIDGE_Z, name: "石橋" },
     ];
@@ -1356,11 +1772,11 @@
     } else if (insideSeaPondUv(d, v, 130)) {
       currentPlace = "大きな池";
     } else if (seaClearingAmount(d, v) > 0.62) {
-      currentPlace = "Yanaarisuの広場";
+      currentPlace = "ヤナアリスの広場";
     } else if (d > SEA_FOREST_START + 220) {
       currentPlace = "丘の森";
     } else {
-      currentPlace = d < 80 ? "Yanaarisuの海" : d < SEA_HILL_START ? "浜辺" : "Yanaarisuの丘";
+      currentPlace = d < 80 ? "ヤナアリスの海" : d < SEA_HILL_START ? "浜辺" : "ヤナアリスの丘";
     }
     for (const memory of memories) {
       if (memoryInterior(memory) || memory.collected || memoryStage(memory) !== "sea") continue;
@@ -1372,8 +1788,63 @@
     }
   }
 
+  function updateOpenStagePlacesAndMemories() {
+    let nearest = { d: Infinity, name: stagePlace(stageMode) };
+    const places = openStagePlaces(stageMode);
+    for (const place of places) {
+      const d = distance(player.x, player.z, place.x, place.z);
+      if (d < nearest.d) nearest = { d, name: place.name };
+    }
+    currentPlace = nearest.d < 260 ? nearest.name : stagePlace(stageMode);
+    for (const memory of memories) {
+      if (memoryInterior(memory) || memory.collected || memoryStage(memory) !== stageMode) continue;
+      if (distance(player.x, player.z, memory.x, memory.z) < 62) {
+        memory.collected = true;
+        currentPlace = memory.place;
+        showLine(localizedMemoryText(memory));
+      }
+    }
+  }
+
+  function openStagePlaces(stage) {
+    if (stage === "burnt") {
+      return [
+        { x: -520, z: -220, name: "焼け残った丘" },
+        { x: 120, z: 120, name: "灰の道" },
+        { x: -708, z: -280, name: "燃えている残骸" },
+        { x: 284, z: 118, name: "倒れた人影" },
+        { x: 462, z: 54, name: "黒い焼け跡" },
+        { x: -1420, z: -980, name: "遠い焼け跡" },
+        { x: 1640, z: 1040, name: "沈んだ外壁" },
+        { x: 2200, z: -80, name: "燃えている残骸" },
+        ...BURNT_HOUSE_SITES.map((site, index) => ({
+          x: site.x,
+          z: site.z,
+          name: index % 2 === 0 ? "焼けた家屋" : "崩れた屋根",
+        })),
+      ];
+    }
+    if (stage === "ruins") {
+      return [
+        { x: -280, z: 40, name: "崩れた回廊" },
+        { x: 360, z: -140, name: "廃墟の中庭" },
+        { x: -1320, z: -840, name: "遠い列柱" },
+        { x: 1480, z: 980, name: "沈んだ広間" },
+        { x: 40, z: -1520, name: "崩れた塔" },
+        { x: -2100, z: 90, name: "遠い列柱" },
+      ];
+    }
+    if (stage === "theater") {
+      return [
+        { x: -10, z: 36, name: "舞台上の舞台" },
+        { x: 260, z: -70, name: "役者の影" },
+      ];
+    }
+    return [];
+  }
+
   function updateInteriorMemory() {
-    currentPlace = interiorKind === "seaHouse" ? "白い建物の中" : "温泉宿";
+    currentPlace = interiorKind === "seaHouse" ? "白い建物の中" : interiorKind === "museum" ? "美術館の中" : "温泉宿";
     for (const memory of memories) {
       if (memoryInterior(memory) !== interiorKind || memory.collected) continue;
       if (distance(player.roomX, player.roomZ, memory.x, memory.z) < 54) {
@@ -1397,6 +1868,9 @@
       if (insideSeaWhiteBuilding(x, z, 12) && !nearSeaWhiteBuildingDoor(x, z, 58)) return true;
       return false;
     }
+    if (stageMode === "burnt") return Math.abs(x) > BURNT_LIMIT || Math.abs(z) > BURNT_LIMIT;
+    if (stageMode === "ruins") return Math.abs(x) > RUINS_LIMIT || Math.abs(z) > RUINS_LIMIT;
+    if (stageMode === "theater") return Math.abs(x) > THEATER_LIMIT || Math.abs(z) > THEATER_LIMIT;
     if (isRiver(x, z, -4) && !onBridge(x, z)) return true;
     for (const box of innBounds) {
       if (
@@ -1407,6 +1881,7 @@
         if (!nearDoor) return true;
       }
     }
+    if (insideMuseum(x, z, 14) && !nearMuseumDoor(x, z, 62)) return true;
     return false;
   }
 
@@ -1437,6 +1912,9 @@
     cadBegin();
     if (mode === "world") {
       if (stageMode === "sea") renderCadSeaWorld(t);
+      else if (stageMode === "burnt") renderCadBurntWorld(t);
+      else if (stageMode === "ruins") renderCadRuinsWorld(t);
+      else if (stageMode === "theater") renderCadTheaterWorld(t);
       else renderCadWorld(t);
     } else {
       renderCadInterior(t);
@@ -1444,11 +1922,13 @@
     cadEnd();
     drawMurmurBubble(t);
     drawShadowSpeechBubbles(t);
+    drawTheaterSpeechBubbles(t);
   }
 
   function renderCadWorld(t) {
     cadDrawRiver(t);
     cadDrawPaths();
+    cadDrawMuseumPath();
     cadDrawGrass(t);
     cadDrawBridge();
 
@@ -1457,6 +1937,7 @@
     for (const piece of cadInnPieces()) {
       drawables.push({ sort: piece.x + piece.z + piece.d * 0.5, draw: () => cadDrawInnPiece(piece) });
     }
+    drawables.push({ sort: MUSEUM.x + MUSEUM.z + MUSEUM.d * 0.5, draw: () => cadDrawMuseum(t) });
     drawables.push({ sort: LAOCOON.x + LAOCOON.z + 54, draw: () => cadDrawLaocoon(t) });
 
     for (const stone of stones) {
@@ -1528,6 +2009,1139 @@
     for (const item of drawables) item.draw();
   }
 
+  function renderCadBurntWorld(t) {
+    cadDrawBurntGround(t);
+    const drawables = [];
+    cadAddBurntHouses(drawables, t);
+    cadAddBurntRuins(drawables, t);
+    cadAddBurntFallenFigures(drawables, t);
+    cadAddBurntTrunks(drawables, t);
+    cadAddBurntStones(drawables, t);
+    cadAddBurntFires(drawables, t);
+    cadAddStageMemoryDrawables(drawables, "burnt", t);
+    cadAddWorldPlayer(drawables, t, 0);
+    drawables.sort((a, b) => a.sort - b.sort);
+    for (const item of drawables) item.draw();
+  }
+
+  function renderCadRuinsWorld(t) {
+    cadDrawRuinsGround(t);
+    const drawables = [];
+    cadAddRuinsArchitecture(drawables, t);
+    cadAddRuinsRubble(drawables, t);
+    cadAddStageMemoryDrawables(drawables, "ruins", t);
+    cadAddWorldPlayer(drawables, t, 0);
+    drawables.sort((a, b) => a.sort - b.sort);
+    for (const item of drawables) item.draw();
+  }
+
+  function renderCadTheaterWorld(t) {
+    cadDrawTheaterStage(t);
+    const drawables = [];
+    cadAddTheaterActors(drawables, t);
+    cadAddStageMemoryDrawables(drawables, "theater", t);
+    cadAddWorldPlayer(drawables, t, theaterFloorY(player.x, player.z));
+    drawables.sort((a, b) => a.sort - b.sort);
+    for (const item of drawables) item.draw();
+  }
+
+  function cadAddWorldPlayer(drawables, t, y = 0) {
+    const playerFacing = Math.cos(player.facing || 0) < 0 ? -1 : 1;
+    const pose = player.sitting ? "seated" : "walker";
+    drawables.push({
+      sort: cadFigureSort(player.x, player.z, 34),
+      draw: () => cadDrawFigure(project(player.x, player.z, y), t, CAD_PERSON_SCALE, true, pose, playerFacing, ACTIVE_FIGURE_VARIANT),
+    });
+  }
+
+  function cadAddStageMemoryDrawables(drawables, stage, t) {
+    for (const memory of memories) {
+      if (memoryInterior(memory) || memory.collected || memoryStage(memory) !== stage) continue;
+      const p = project(memory.x, memory.z, 14);
+      if (!onScreen(p, 110)) continue;
+      drawables.push({ sort: memory.x + memory.z + 32, draw: () => cadDrawMemory(memory.x, memory.z, t) });
+    }
+  }
+
+  function cadDrawBurntGround(t) {
+    const bounds = stageVisibleBounds(BURNT_LIMIT, 720);
+    cadFillScreen(cadBurntSkyInk());
+    cadDrawBurntSkySmoke(t);
+    cadFillStagePlane(bounds, cadBurntGroundInk(), cadBurntAshInk());
+    cadDrawBurntScorchPatches(bounds, t);
+    for (let z = Math.floor(bounds.minZ / 118) * 118; z <= bounds.maxZ; z += 118) {
+      const pts = [];
+      for (let x = bounds.minX; x <= bounds.maxX; x += 96) {
+        const y = 7 + Math.sin(x / 230 + z / 150) * 13 + hash2(Math.floor(x / 90), Math.floor(z / 90), 921) * 24;
+        pts.push(project(x, z + Math.sin(x / 170) * 12, y));
+      }
+      if (pts.length > 2) cadPolyline(pts, 1, true, cadBurntAshInk());
+    }
+    for (let z = Math.floor(bounds.minZ / 96) * 96; z <= bounds.maxZ; z += 96) {
+      for (let x = Math.floor(bounds.minX / 96) * 96; x <= bounds.maxX; x += 96) {
+        const gx = Math.floor(x / 96);
+        const gz = Math.floor(z / 96);
+        const seed = hash2(gx, gz, 922);
+        if (seed < 0.48) continue;
+        const wx = x + (hash2(gx, gz, 923) - 0.5) * 74;
+        const wz = z + (hash2(gx, gz, 924) - 0.5) * 74;
+        const angle = -0.7 + hash2(gx, gz, 925) * 1.4;
+        const pts = [];
+        const steps = 3 + Math.floor(seed * 3);
+        for (let i = 0; i < steps; i += 1) {
+          const len = i * (18 + seed * 18);
+          const wiggle = (hash2(gx + i, gz - i, 926) - 0.5) * 22;
+          pts.push(project(wx + Math.cos(angle) * len + wiggle, wz + Math.sin(angle) * len + wiggle * 0.3, 1));
+        }
+        cadPolyline(pts, seed > 0.86 ? 2 : 1, false, seed > 0.92 ? cadBurntCharInk() : cadBurntAshInk());
+        if (seed > 0.965 && colorMode !== "mono") {
+          const p = project(wx, wz, 2);
+          cadDot(p.x, p.y - Math.sin(t * 2.2 + seed) * 2 * viewScale, 2, cadBurntEmberInk());
+        }
+      }
+    }
+    const path = [
+      { x: -760, z: -520 },
+      { x: -360, z: -180 },
+      { x: 88, z: 112 },
+      { x: 520, z: 430 },
+      { x: 920, z: 690 },
+    ];
+    cadPolyline(path.map((p) => project(p.x, p.z, 3)), 3, true, cadBurntCharInk());
+  }
+
+  function cadDrawBurntSkySmoke(t) {
+    for (let i = 0; i < 9; i += 1) {
+      const base = {
+        x: W * (-0.08 + i * 0.145 + hash2(i, 0, 927) * 0.08),
+        y: H * (0.48 + hash2(i, 1, 928) * 0.22),
+      };
+      cadDrawSmokePlumeScreen(base, viewScale * (0.72 + hash2(i, 2, 929) * 0.45), i + 7, t, {
+        height: 260 + hash2(i, 3, 930) * 190,
+        width: 52 + hash2(i, 4, 931) * 48,
+        puffs: 7,
+        wind: 100 + hash2(i, 5, 932) * 190,
+        speed: 0.012,
+        density: 0.32,
+        outline: false,
+      });
+    }
+    if (colorMode !== "mono") {
+      for (let i = 0; i < 46; i += 1) {
+        const x = hash2(i, 2, 929) * W;
+        const y = hash2(i, 3, 930) * H * 0.46;
+        cadDot(x, y, hash2(i, 4, 930) > 0.72 ? 2 : 1, cadBurntEmberInk());
+      }
+    }
+  }
+
+  function cadDrawBurntScorchPatches(bounds, t) {
+    const cell = 132;
+    for (let z = Math.floor(bounds.minZ / cell) * cell; z <= bounds.maxZ; z += cell) {
+      for (let x = Math.floor(bounds.minX / cell) * cell; x <= bounds.maxX; x += cell) {
+        const gx = Math.floor(x / cell);
+        const gz = Math.floor(z / cell);
+        const seed = hash2(gx, gz, 946);
+        if (seed < 0.36) continue;
+        const wx = x + (hash2(gx, gz, 947) - 0.5) * cell;
+        const wz = z + (hash2(gx, gz, 948) - 0.5) * cell;
+        const rx = 42 + seed * 126;
+        const rz = 20 + hash2(gx, gz, 949) * 58;
+        cadDrawGroundBlob(wx, wz, rx, rz, seed, seed > 0.74 ? cadBurntCharInk() : cadBurntAshInk(), 10);
+        if (seed > 0.86 && colorMode !== "mono") {
+          const p = project(wx + Math.sin(seed) * rx * 0.25, wz, 2);
+          cadDot(p.x, p.y + Math.sin(t * 2.1 + seed) * viewScale, 1, cadBurntEmberInk());
+        }
+      }
+    }
+  }
+
+  function cadAddBurntHouses(drawables, t) {
+    for (const site of BURNT_HOUSE_SITES) {
+      const base = project(site.x, site.z, 4);
+      const top = project(site.x, site.z, site.h + 96);
+      if (!onScreen(base, 420) && !onScreen(top, 420)) continue;
+      drawables.push({
+        sort: site.x + site.z + site.d * 0.5 + 30,
+        draw: () => cadDrawBurntHouse(site, t),
+      });
+    }
+  }
+
+  function cadDrawBurntHouse(site, t) {
+    const lineInk = cadBurntCharInk();
+    const wallInk = cadBurntWallInk(site.seed);
+    const sideInk = cadBurntWallSideInk(site.seed);
+    const floorInk = cadBurntFloorInk(site.seed);
+    const halfW = site.w * 0.5;
+    const halfD = site.d * 0.5;
+    const h = site.h * (0.82 + hash2(site.seed, 4, 1040) * 0.26);
+    const frontZ = site.z + halfD + 2;
+    const sideX = site.x + halfW + 2;
+    cadDrawGroundBlob(site.x, site.z, halfW * 1.12, halfD * 0.94, site.seed + 30, cadBurntCharInk(), 14);
+    cadIsoBox(site.x, site.z, site.w, site.d, 13, floorInk, sideInk, floorInk, lineInk);
+    cadFaceRect(site.x - halfW, site.x + halfW, frontZ, 0, h * 0.84, wallInk, lineInk);
+    cadSideFaceRect(sideX, site.z - halfD, site.z + halfD, 0, h * 0.7, sideInk, lineInk);
+    cadFaceRect(site.x - halfW * 0.88, site.x - halfW * 0.46, frontZ + 2, h * 0.84, h * 1.04, wallInk, lineInk);
+    cadFaceRect(site.x + halfW * 0.24, site.x + halfW * 0.82, frontZ + 2, h * 0.68, h * 0.98, wallInk, lineInk);
+    const doorX = site.x - halfW * (0.12 + hash2(site.seed, 5, 1041) * 0.2);
+    cadFaceRect(doorX - 28, doorX + 28, frontZ + 4, 0, h * 0.58, cadBurntCharInk(), lineInk);
+    for (let i = 0; i < 3; i += 1) {
+      const wx = site.x - halfW * 0.58 + i * halfW * 0.52 + (hash2(site.seed, i, 1042) - 0.5) * 18;
+      const y1 = h * (0.28 + hash2(site.seed, i, 1043) * 0.14);
+      const y2 = y1 + h * (0.18 + hash2(site.seed, i, 1044) * 0.1);
+      cadFaceRect(wx - 23, wx + 21, frontZ + 5, y1, y2, cadBurntCharInk(), lineInk);
+      const mid = project(wx, frontZ + 7, (y1 + y2) * 0.5);
+      cadLine(mid.x - 18 * viewScale, mid.y, mid.x + 18 * viewScale, mid.y, 1, lineInk);
+      cadLine(mid.x, mid.y - 12 * viewScale, mid.x, mid.y + 12 * viewScale, 1, lineInk);
+    }
+    for (let i = 0; i < 2; i += 1) {
+      const wz = site.z - halfD * 0.48 + i * halfD * 0.58 + hash2(site.seed, i, 1045) * 16;
+      cadSideFaceRect(sideX + 3, wz - 23, wz + 21, h * 0.25, h * 0.48, cadBurntCharInk(), lineInk);
+    }
+    cadDrawBurntHouseFrame(site, h);
+    cadDrawBurntHouseRoof(site, h, t);
+    if (colorMode !== "mono") {
+      const ember = project(site.x + halfW * 0.2, site.z + halfD * 0.35, 8);
+      cadDot(ember.x, ember.y + Math.sin(t * 3.7 + site.seed) * viewScale, 2, cadBurntFireLightInk());
+    }
+    cadDrawBurntHouseSmoke(site, h, t);
+  }
+
+  function cadDrawBurntHouseFrame(site, h) {
+    const lineInk = cadBurntCharInk();
+    const halfW = site.w * 0.5;
+    const halfD = site.d * 0.5;
+    const corners = [
+      [site.x - halfW, site.z - halfD],
+      [site.x + halfW, site.z - halfD],
+      [site.x + halfW, site.z + halfD],
+      [site.x - halfW, site.z + halfD],
+    ];
+    for (let i = 0; i < corners.length; i += 1) {
+      const [x, z] = corners[i];
+      const p0 = project(x, z, 4);
+      const p1 = project(
+        x + (hash2(site.seed, i, 1046) - 0.5) * 12,
+        z + (hash2(site.seed, i, 1047) - 0.5) * 12,
+        h * (0.82 + hash2(site.seed, i, 1048) * 0.34),
+      );
+      cadLine(p0.x, p0.y, p1.x, p1.y, 4 + Math.floor(hash2(site.seed, i, 1049) * 3), lineInk);
+    }
+    for (let i = 0; i < 8; i += 1) {
+      const x1 = site.x - halfW + (i / 7) * site.w;
+      const z1 = site.z + halfD + 6;
+      const z2 = site.z - halfD - 8;
+      const y1 = h * (0.7 + hash2(site.seed, i, 1050) * 0.28);
+      const y2 = h * (0.68 + hash2(site.seed, i, 1051) * 0.42);
+      const a = project(x1, z1, y1);
+      const b = project(x1 + (hash2(site.seed, i, 1052) - 0.5) * 90, z2, y2);
+      cadLine(a.x, a.y, b.x, b.y, 2 + Math.floor(hash2(site.seed, i, 1053) * 3), lineInk);
+    }
+  }
+
+  function cadDrawBurntHouseRoof(site, h, t) {
+    const lineInk = cadBurntCharInk();
+    const roofInk = cadBurntRoofInk(site.seed);
+    const halfW = site.w * 0.5 + 26;
+    const halfD = site.d * 0.5 + 22;
+    const ridgeShift = (hash2(site.seed, 6, 1054) - 0.5) * site.w * 0.2;
+    const ridgeH = h + site.h * (0.28 + hash2(site.seed, 7, 1055) * 0.18);
+    const eaves = [
+      project(site.x - halfW, site.z + halfD, h * 0.78),
+      project(site.x + halfW, site.z + halfD, h * 0.68),
+      project(site.x + halfW, site.z - halfD, h * 0.72),
+      project(site.x - halfW, site.z - halfD, h * 0.62),
+    ];
+    const ridgeFront = project(site.x + ridgeShift, site.z + halfD * 0.72, ridgeH);
+    const ridgeBack = project(site.x + ridgeShift * 0.45, site.z - halfD * 0.72, ridgeH * 0.86);
+    cadFillPolygon([eaves[0], ridgeFront, ridgeBack, eaves[3]], roofInk);
+    cadFillPolygon([ridgeFront, eaves[1], eaves[2], ridgeBack], roofInk);
+    cadPolygon([eaves[0], ridgeFront, ridgeBack, eaves[3]], 2, false, lineInk);
+    cadPolygon([ridgeFront, eaves[1], eaves[2], ridgeBack], 2, false, lineInk);
+    for (let i = 0; i < 9; i += 1) {
+      const u = i / 8;
+      const front = project(site.x - halfW + u * halfW * 2, site.z + halfD, h * (0.7 + hash2(site.seed, i, 1056) * 0.12));
+      const ridge = project(site.x + ridgeShift * (0.6 + hash2(site.seed, i, 1057) * 0.5), site.z + (0.5 - u) * 18, ridgeH * (0.82 + hash2(site.seed, i, 1058) * 0.14));
+      cadLine(front.x, front.y, ridge.x, ridge.y, i % 3 === 0 ? 3 : 2, lineInk);
+    }
+    for (let i = 0; i < 6; i += 1) {
+      const x = site.x - halfW * 0.72 + hash2(site.seed, i, 1059) * halfW * 1.44;
+      const z = site.z - halfD * 0.34 + hash2(site.seed, i, 1060) * halfD * 0.84;
+      const a = project(x, z, h * (0.76 + hash2(site.seed, i, 1061) * 0.12));
+      const b = project(x + (hash2(site.seed, i, 1062) - 0.5) * 120, z + 24 + hash2(site.seed, i, 1063) * 78, h * (0.42 + hash2(site.seed, i, 1064) * 0.18));
+      cadLine(a.x, a.y, b.x, b.y, 4, lineInk);
+      if (colorMode !== "mono" && i % 2 === 0) cadDot(a.x + Math.sin(t + i) * viewScale * 2, a.y + 2 * viewScale, 1, cadBurntEmberInk());
+    }
+  }
+
+  function cadDrawBurntHouseSmoke(site, h, t) {
+    const p = project(site.x + site.w * 0.18, site.z - site.d * 0.08, h + 40);
+    const s = viewScale * (p.projScale || 1);
+    cadDrawSmokePlumeScreen(p, s, site.seed + 20, t, {
+      height: 300 + site.h * 0.55,
+      width: 42 + site.w * 0.055,
+      puffs: 10,
+      wind: 78 + hash2(site.seed, 8, 1065) * 126,
+      speed: 0.025,
+      density: 0.58,
+      outline: true,
+    });
+  }
+
+  function cadDrawSmokePlumeScreen(origin, scale, seed, t, options = {}) {
+    if (!onScreen(origin, 520)) return;
+    const puffCount = options.puffs || 8;
+    const height = (options.height || 220) * scale;
+    const width = (options.width || 38) * scale;
+    const wind = (options.wind || 90) * scale * (hash2(seed, 1, 1080) > 0.24 ? 1 : -0.72);
+    const speed = options.speed || 0.026;
+    const density = options.density || 0.5;
+    const puffs = [];
+    for (let i = 0; i < puffCount; i += 1) {
+      const cycle = (i / puffCount + t * speed + seed * 0.073) % 1;
+      const lift = cycle;
+      const curve = Math.pow(lift, 1.22);
+      const thermal = Math.sin(t * 0.34 + seed * 4.7 + i * 1.31) * width * (0.12 + lift * 0.22);
+      const counter = Math.sin(t * 0.19 + seed * 9.1 + i * 2.07) * width * lift * 0.16;
+      puffs.push({
+        lift,
+        x: origin.x + wind * curve + thermal + counter,
+        y: origin.y - height * lift - Math.sin(t * 0.25 + seed + i) * width * 0.12,
+        rx: width * (0.42 + lift * 1.34) * (0.82 + hash2(seed, i, 1081) * 0.34),
+        ry: width * (0.22 + lift * 0.72) * (0.78 + hash2(seed, i, 1082) * 0.28),
+        localSeed: seed + i * 0.317,
+      });
+    }
+    puffs.sort((a, b) => b.lift - a.lift);
+    for (const puff of puffs) {
+      if (!onScreen(puff, Math.max(puff.rx, puff.ry) + 40)) continue;
+      cadDrawSmokePuff(puff.x, puff.y, puff.rx, puff.ry, puff.localSeed, t, puff.lift, density, options.outline !== false);
+    }
+    const root = puffs[puffs.length - 1];
+    const top = puffs[0];
+    if (root && top && options.outline !== false) {
+      cadQuadraticLine(
+        origin.x,
+        origin.y,
+        origin.x + wind * 0.38 + Math.sin(t * 0.24 + seed) * width * 0.44,
+        origin.y - height * 0.48,
+        top.x,
+        top.y,
+        Math.max(1, Math.round(scale * 1.2)),
+        cadBurntSmokeInk(seed + 6, 0.72, -0.1),
+      );
+    }
+  }
+
+  function cadDrawSmokePuff(cx, cy, rx, ry, seed, t, lift, density = 0.5, outline = true) {
+    if (rx < 2 || ry < 2) return;
+    const fillInk = cadBurntSmokeInk(seed, lift, 0);
+    const edgeInk = cadBurntSmokeInk(seed + 9, Math.max(0, lift - 0.16), -0.28);
+    const lightInk = cadBurntSmokeInk(seed + 13, Math.min(1, lift + 0.18), 0.28);
+    const pts = cadSmokePuffPoints(cx, cy, rx, ry, seed, t, lift, 18);
+    if (colorMode !== "mono" && density > 0.26 && lift < 0.96) cadFillPolygon(pts, fillInk);
+    if (outline) cadPolyline(cadSmokeArcPoints(cx, cy, rx, ry, seed + 2, t, lift, -0.85, 2.58, 14), 1, false, edgeInk);
+    cadDrawSmokeStipple(cx, cy, rx, ry, seed, t, lift, density, lightInk, edgeInk);
+    const curlCount = lift > 0.28 ? 3 : 2;
+    for (let i = 0; i < curlCount; i += 1) {
+      if (hash2(seed, i, 1084) > density + 0.18) continue;
+      const side = hash2(seed, i, 1085) > 0.5 ? 1 : -1;
+      const ox = (hash2(seed, i, 1086) - 0.5) * rx * 0.85;
+      const oy = (hash2(seed, i, 1087) - 0.5) * ry * 0.7;
+      const x0 = cx + ox - side * rx * 0.22;
+      const y0 = cy + oy + ry * 0.12;
+      const x1 = cx + ox + side * rx * (0.34 + lift * 0.18);
+      const y1 = cy + oy - ry * (0.28 + lift * 0.16);
+      const mx = cx + ox + side * rx * 0.05 + Math.sin(t * 0.6 + seed + i) * rx * 0.1;
+      const my = cy + oy - ry * 0.18;
+      cadQuadraticLine(x0, y0, mx, my, x1, y1, 1, i % 2 === 0 ? edgeInk : lightInk);
+    }
+  }
+
+  function cadSmokePuffPoints(cx, cy, rx, ry, seed, t, lift, steps = 18) {
+    const pts = [];
+    for (let i = 0; i < steps; i += 1) {
+      const a = (i / steps) * Math.PI * 2;
+      const wobble =
+        0.78 +
+        hash2(seed, i, 1088) * 0.28 +
+        Math.sin(a * 3.2 + t * 0.34 + seed * 5.1) * 0.07 +
+        Math.sin(a * 5.1 - t * 0.21 + seed * 2.6) * 0.05 * (0.4 + lift);
+      pts.push({
+        x: cx + Math.cos(a) * rx * wobble,
+        y: cy + Math.sin(a) * ry * wobble,
+      });
+    }
+    return pts;
+  }
+
+  function cadSmokeArcPoints(cx, cy, rx, ry, seed, t, lift, start, end, steps = 12) {
+    const pts = [];
+    for (let i = 0; i <= steps; i += 1) {
+      const u = i / steps;
+      const a = start + (end - start) * u + Math.sin(t * 0.18 + seed + u * 5.4) * 0.06;
+      const wobble = 0.84 + hash2(seed, i, 1089) * 0.24 + Math.sin(a * 4 + seed) * 0.05;
+      pts.push({
+        x: cx + Math.cos(a) * rx * wobble,
+        y: cy + Math.sin(a) * ry * wobble,
+      });
+    }
+    return pts;
+  }
+
+  function cadDrawSmokeStipple(cx, cy, rx, ry, seed, t, lift, density, lightInk, darkInk) {
+    const count = Math.min(86, Math.max(10, Math.round((rx * ry * density) / 52)));
+    for (let i = 0; i < count; i += 1) {
+      const a = hash2(seed, i, 1097) * Math.PI * 2;
+      const r = Math.sqrt(hash2(seed, i, 1098));
+      const swirl = Math.sin(t * 0.42 + seed * 3.1 + r * 4.5) * 0.18;
+      const px = cx + Math.cos(a + swirl) * rx * r * (0.62 + lift * 0.28);
+      const py = cy + Math.sin(a - swirl * 0.7) * ry * r * (0.66 + lift * 0.2);
+      const edge = r > 0.72;
+      const grain = hash2(seed, i, 1099);
+      const ink = edge || grain > 0.54 ? darkInk : lightInk;
+      const thickness = colorMode === "mono" ? 1 : grain > 0.86 && lift < 0.72 ? 2 : 1;
+      if (grain < 0.18 + lift * 0.22) continue;
+      if (grain > 0.78) {
+        const len = (3 + grain * 8) * viewScale;
+        const angle = -0.28 + Math.sin(t * 0.22 + seed + i) * 0.5;
+        cadLine(px - Math.cos(angle) * len, py - Math.sin(angle) * len * 0.42, px + Math.cos(angle) * len, py + Math.sin(angle) * len * 0.42, thickness, ink);
+      } else {
+        cadDot(px, py, thickness, ink);
+      }
+    }
+  }
+
+  function cadAddBurntTrunks(drawables, t) {
+    const bounds = stageVisibleBounds(BURNT_LIMIT, 480);
+    const cell = 166;
+    for (let z = Math.floor(bounds.minZ / cell) * cell; z <= bounds.maxZ; z += cell) {
+      for (let x = Math.floor(bounds.minX / cell) * cell; x <= bounds.maxX; x += cell) {
+        const gx = Math.floor(x / cell);
+        const gz = Math.floor(z / cell);
+        const seed = hash2(gx, gz, 931);
+        const wx = x + (hash2(gx, gz, 932) - 0.5) * cell * 0.72;
+        const wz = z + (hash2(gx, gz, 933) - 0.5) * cell * 0.72;
+        const density = burntTreeDensity(wx, wz);
+        if (seed > density) continue;
+        const base = project(wx, wz);
+        const top = project(wx, wz, 180 + seed * 230);
+        if (!onScreen(base, 140) && !onScreen(top, 220)) continue;
+        drawables.push({
+          sort: wx + wz + 22,
+          draw: () => cadDrawBurntTrunk(wx, wz, seed, t, density),
+        });
+      }
+    }
+  }
+
+  function burntTreeDensity(x, z) {
+    const macro = hash2(Math.floor(x / 620), Math.floor(z / 620), 1070);
+    const mid = hash2(Math.floor(x / 310), Math.floor(z / 310), 1071);
+    let density = macro > 0.64 ? 0.42 + (macro - 0.64) * 1.15 : macro > 0.42 ? 0.16 + (macro - 0.42) * 0.72 : 0.035;
+    density += Math.max(0, mid - 0.68) * 0.38;
+    for (const grove of BURNT_TREE_GROVES) {
+      const q = distance(x, z, grove.x, grove.z) / grove.radius;
+      density += grove.strength * Math.exp(-q * q * 1.9);
+    }
+    for (const site of BURNT_HOUSE_SITES) {
+      const dx = Math.abs(x - site.x) / (site.w * 0.78);
+      const dz = Math.abs(z - site.z) / (site.d * 0.86);
+      const clearance = Math.exp(-(dx * dx + dz * dz) * 1.7);
+      density *= 1 - clearance * 0.88;
+    }
+    return clamp(density, 0.025, 0.86);
+  }
+
+  function cadDrawBurntTrunk(x, z, seed, t, density = 0.42) {
+    const base = project(x, z, 0);
+    const height = (92 + seed * 260 + density * 130) * viewScale * (base.projScale || 1);
+    const lean = (hash2(seed, x, 934) - 0.5) * 0.55;
+    const top = {
+      x: base.x + lean * height * 0.32,
+      y: base.y - height,
+    };
+    const width = Math.max(2, Math.round((2.5 + seed * 5.5 + density * 2.8) * viewScale * (base.projScale || 1)));
+    cadLine(base.x, base.y, top.x, top.y, width, cadBurntCharInk());
+    for (let i = 0; i < 4; i += 1) {
+      const u = 0.25 + i * 0.16 + hash2(seed, i, 935) * 0.08;
+      const root = { x: lerp(base.x, top.x, u), y: lerp(base.y, top.y, u) };
+      const side = hash2(seed, i, 936) > 0.5 ? 1 : -1;
+      const len = (28 + hash2(seed, i, 937) * 74) * viewScale * (base.projScale || 1);
+      const a = -Math.PI / 2 + side * (0.72 + hash2(seed, i, 938) * 0.48);
+      cadLine(root.x, root.y, root.x + Math.cos(a) * len, root.y + Math.sin(a) * len, Math.max(1, width - 2), cadBurntCharInk());
+    }
+    if (colorMode !== "mono" && seed > 0.82) {
+      const ember = project(x + Math.sin(seed) * 18, z + Math.cos(seed) * 18, 2);
+      cadDot(ember.x, ember.y + Math.sin(t * 3 + seed) * viewScale, 1, cadBurntEmberInk());
+    }
+  }
+
+  function cadAddBurntStones(drawables) {
+    const bounds = stageVisibleBounds(BURNT_LIMIT, 340);
+    const cell = 156;
+    for (let z = Math.floor(bounds.minZ / cell) * cell; z <= bounds.maxZ; z += cell) {
+      for (let x = Math.floor(bounds.minX / cell) * cell; x <= bounds.maxX; x += cell) {
+        const gx = Math.floor(x / cell);
+        const gz = Math.floor(z / cell);
+        const seed = hash2(gx, gz, 941);
+        if (seed < 0.7) continue;
+        const wx = x + (hash2(gx, gz, 942) - 0.5) * cell;
+        const wz = z + (hash2(gx, gz, 943) - 0.5) * cell;
+        const p = project(wx, wz, 4);
+        if (!onScreen(p, 80)) continue;
+        drawables.push({ sort: wx + wz + 7, draw: () => cadDrawBurntStone(wx, wz, 12 + seed * 34, seed) });
+      }
+    }
+  }
+
+  function cadDrawBurntStone(x, z, r, seed) {
+    const p = project(x, z, 2);
+    const s = viewScale * (p.projScale || 1);
+    const rx = r * s;
+    const ry = r * (0.32 + hash2(seed, r, 944) * 0.18) * s;
+    const pts = [];
+    for (let i = 0; i < 9; i += 1) {
+      const a = (i / 9) * Math.PI * 2;
+      const wobble = 0.72 + hash2(seed, i, 945) * 0.42;
+      pts.push({ x: p.x + Math.cos(a) * rx * wobble, y: p.y + Math.sin(a) * ry * wobble });
+    }
+    cadFillPolygon(pts, colorMode === "mono" ? 255 : [122, 111, 96]);
+    cadPolygon(pts, 1, false, cadBurntAshInk());
+  }
+
+  function cadAddBurntRuins(drawables, t) {
+    const pieces = [
+      { x: -610, z: -340, w: 420, d: 52, h: 106, seed: 1 },
+      { x: -760, z: -120, w: 56, d: 360, h: 132, seed: 2 },
+      { x: -182, z: -420, w: 320, d: 48, h: 86, seed: 3 },
+      { x: 180, z: -252, w: 52, d: 300, h: 118, seed: 4 },
+      { x: 462, z: 54, w: 360, d: 52, h: 92, seed: 5 },
+      { x: 648, z: 286, w: 54, d: 286, h: 78, seed: 6 },
+      { x: -188, z: 548, w: 390, d: 54, h: 96, seed: 7 },
+      { x: -402, z: 338, w: 58, d: 260, h: 72, seed: 8 },
+      { x: -1380, z: -1040, w: 520, d: 58, h: 126, seed: 9 },
+      { x: -1640, z: -820, w: 58, d: 430, h: 154, seed: 10 },
+      { x: 1280, z: -1160, w: 460, d: 54, h: 118, seed: 11 },
+      { x: 1540, z: -900, w: 58, d: 390, h: 136, seed: 12 },
+      { x: -1280, z: 1280, w: 560, d: 56, h: 108, seed: 13 },
+      { x: -960, z: 1520, w: 54, d: 420, h: 126, seed: 14 },
+      { x: 1540, z: 980, w: 620, d: 58, h: 144, seed: 15 },
+      { x: 1880, z: 1240, w: 58, d: 470, h: 116, seed: 16 },
+      { x: -2340, z: 320, w: 680, d: 56, h: 96, seed: 17 },
+      { x: 2260, z: -140, w: 56, d: 560, h: 130, seed: 18 },
+    ];
+    for (const piece of pieces) {
+      const base = project(piece.x, piece.z);
+      const top = project(piece.x, piece.z, piece.h);
+      if (!onScreen(base, 280) && !onScreen(top, 280)) continue;
+      drawables.push({
+        sort: piece.x + piece.z + piece.d * 0.5,
+        draw: () => cadDrawBurntRuinPiece(piece, t),
+      });
+    }
+
+    const bounds = stageVisibleBounds(BURNT_LIMIT, 420);
+    const cell = 270;
+    for (let z = Math.floor(bounds.minZ / cell) * cell; z <= bounds.maxZ; z += cell) {
+      for (let x = Math.floor(bounds.minX / cell) * cell; x <= bounds.maxX; x += cell) {
+        const gx = Math.floor(x / cell);
+        const gz = Math.floor(z / cell);
+        const seed = hash2(gx, gz, 980);
+        if (seed < 0.52) continue;
+        const wx = x + (hash2(gx, gz, 981) - 0.5) * cell * 0.8;
+        const wz = z + (hash2(gx, gz, 982) - 0.5) * cell * 0.8;
+        const p = project(wx, wz, 20);
+        if (!onScreen(p, 160)) continue;
+        drawables.push({
+          sort: wx + wz + 18,
+          draw: () => cadDrawBurntDebrisPile(wx, wz, seed, t),
+        });
+      }
+    }
+  }
+
+  function cadDrawBurntRuinPiece(piece, t) {
+    const lineInk = cadBurntCharInk();
+    const h = piece.h * (0.72 + hash2(piece.seed, 1, 983) * 0.38);
+    cadIsoBox(piece.x, piece.z, piece.w, piece.d, h, cadBurntWallInk(piece.seed), cadBurntWallSideInk(piece.seed), null, lineInk);
+    const frontZ = piece.z + piece.d / 2 + 1;
+    const longWall = piece.w > piece.d;
+    if (longWall) {
+      for (let i = 0; i < 5; i += 1) {
+        const wx = piece.x - piece.w * 0.38 + i * piece.w * 0.19 + hash2(piece.seed, i, 984) * 18;
+        const y1 = 18 + hash2(piece.seed, i, 985) * h * 0.34;
+        const y2 = Math.min(h - 10, y1 + 26 + hash2(piece.seed, i, 986) * 46);
+        cadFaceRect(wx - 22, wx + 20, frontZ + 1, y1, y2, colorMode === "mono" ? 255 : [43, 38, 34], lineInk);
+      }
+    }
+    for (let i = 0; i < 8; i += 1) {
+      const x1 = piece.x - piece.w * 0.44 + hash2(piece.seed, i, 987) * piece.w * 0.88;
+      const z1 = piece.z - piece.d * 0.42 + hash2(piece.seed, i, 988) * piece.d * 0.84;
+      const length = 54 + hash2(piece.seed, i, 989) * 134;
+      const angle = -0.8 + hash2(piece.seed, i, 990) * 1.6;
+      const p1 = project(x1, z1, 8 + hash2(piece.seed, i, 991) * 34);
+      const p2 = project(x1 + Math.cos(angle) * length, z1 + Math.sin(angle) * length, 6 + hash2(piece.seed, i, 992) * 42);
+      cadLine(p1.x, p1.y, p2.x, p2.y, 3 + Math.floor(hash2(piece.seed, i, 993) * 4), lineInk);
+    }
+    if (colorMode !== "mono" && hash2(piece.seed, 2, 994) > 0.55) {
+      const ember = project(piece.x + Math.sin(piece.seed) * piece.w * 0.25, piece.z + piece.d * 0.58, 5);
+      cadDot(ember.x, ember.y + Math.sin(t * 2.6 + piece.seed) * viewScale, 2, cadBurntFireLightInk());
+    }
+  }
+
+  function cadDrawBurntDebrisPile(x, z, seed, t) {
+    const count = 4 + Math.floor(seed * 5);
+    cadDrawGroundBlob(x, z, 64 + seed * 72, 22 + seed * 36, seed, cadBurntCharInk(), 9);
+    for (let i = 0; i < count; i += 1) {
+      const wx = x + (hash2(seed, i, 995) - 0.5) * 108;
+      const wz = z + (hash2(seed, i, 996) - 0.5) * 78;
+      const p1 = project(wx, wz, 6 + hash2(seed, i, 997) * 24);
+      const angle = -0.9 + hash2(seed, i, 998) * 1.8;
+      const len = (28 + hash2(seed, i, 999) * 92) * viewScale * (p1.projScale || 1);
+      cadLine(p1.x, p1.y, p1.x + Math.cos(angle) * len, p1.y + Math.sin(angle) * len * 0.32, 2, cadBurntCharInk());
+      if (colorMode !== "mono" && hash2(seed, i, 1000) > 0.92) {
+        cadDot(p1.x + Math.cos(angle) * len * 0.5, p1.y, 1, cadBurntEmberInk());
+      }
+    }
+  }
+
+  function cadAddBurntFallenFigures(drawables, t) {
+    const fixed = [
+      [-420, -210, 0.1],
+      [-250, 26, 0.4],
+      [64, -136, 0.7],
+      [284, 118, 0.9],
+      [548, 340, 0.2],
+      [-630, 420, 0.6],
+      [792, -210, 0.8],
+      [-820, -520, 0.3],
+      [112, 548, 0.5],
+      [-1480, -920, 0.16],
+      [-1180, -1130, 0.44],
+      [1260, -1040, 0.72],
+      [1640, -760, 0.88],
+      [-1460, 1280, 0.28],
+      [-980, 1550, 0.52],
+      [1440, 1080, 0.76],
+      [2020, 640, 0.94],
+      [-2280, 260, 0.36],
+      [2260, -140, 0.66],
+    ];
+    for (const [x, z, seed] of fixed) {
+      const p = project(x, z, 2);
+      if (!onScreen(p, 130)) continue;
+      drawables.push({ sort: x + z + 6, draw: () => cadDrawFallenFigure(x, z, seed, t) });
+    }
+
+    const bounds = stageVisibleBounds(BURNT_LIMIT, 380);
+    const cell = 188;
+    for (let z = Math.floor(bounds.minZ / cell) * cell; z <= bounds.maxZ; z += cell) {
+      for (let x = Math.floor(bounds.minX / cell) * cell; x <= bounds.maxX; x += cell) {
+        const gx = Math.floor(x / cell);
+        const gz = Math.floor(z / cell);
+        const seed = hash2(gx, gz, 1001);
+        if (seed < 0.64) continue;
+        const wx = x + (hash2(gx, gz, 1002) - 0.5) * cell * 0.82;
+        const wz = z + (hash2(gx, gz, 1003) - 0.5) * cell * 0.82;
+        if (distance(wx, wz, player.x, player.z) < 54) continue;
+        const p = project(wx, wz, 2);
+        if (!onScreen(p, 120)) continue;
+        drawables.push({ sort: wx + wz + 6, draw: () => cadDrawFallenFigure(wx, wz, seed, t) });
+      }
+    }
+  }
+
+  function cadDrawFallenFigure(x, z, seed, t) {
+    const p = project(x, z, 3);
+    const s = viewScale * (p.projScale || 1) * (0.68 + hash2(seed, x, 1004) * 0.22);
+    const angle = -0.9 + hash2(seed, z, 1005) * 1.8;
+    const cosA = Math.cos(angle);
+    const sinA = Math.sin(angle);
+    const pt = (lx, ly) => ({
+      x: p.x + (cosA * lx - sinA * ly) * s,
+      y: p.y + (sinA * lx + cosA * ly) * s * 0.72,
+    });
+    const ink = cadBurntCharInk();
+    cadDrawGroundBlob(x, z, 58, 16, seed + 9, colorMode === "mono" ? 0 : [40, 35, 32], 8);
+    cadTaperedSegment(pt(-32, 0), pt(28, -2), 12 * s, 17 * s, ink);
+    cadTaperedSegment(pt(20, -10), pt(66, -20), 8 * s, 5 * s, ink);
+    cadTaperedSegment(pt(20, 8), pt(66, 18), 8 * s, 5 * s, ink);
+    cadTaperedSegment(pt(-22, -10), pt(-62, -26), 5 * s, 3 * s, ink);
+    cadTaperedSegment(pt(-16, 10), pt(-54, 28), 5 * s, 3 * s, ink);
+    const head = pt(-48, -2);
+    cadEllipse(head.x, head.y, 8 * s, 11 * s, true, 1, ink);
+    if (colorMode !== "mono" && hash2(seed, t, 1006) > 0.96) {
+      const ember = pt(44, -14);
+      cadDot(ember.x, ember.y, 1, cadBurntEmberInk());
+    }
+  }
+
+  function cadAddBurntFires(drawables, t) {
+    const fixed = [
+      [-708, -280, 0.12],
+      [-96, -338, 0.34],
+      [322, -46, 0.56],
+      [650, 228, 0.78],
+      [-462, 376, 0.91],
+      [42, 642, 0.48],
+      [-1460, -980, 0.19],
+      [1360, -1120, 0.39],
+      [-1280, 1320, 0.59],
+      [1660, 1020, 0.79],
+      [-2260, 360, 0.25],
+      [2200, -80, 0.68],
+    ];
+    for (const [x, z, seed] of fixed) {
+      const p = project(x, z, 4);
+      if (!onScreen(p, 220)) continue;
+      drawables.push({ sort: x + z + 38, draw: () => cadDrawBurntFire(x, z, seed, t) });
+    }
+    const bounds = stageVisibleBounds(BURNT_LIMIT, 420);
+    const cell = 310;
+    for (let z = Math.floor(bounds.minZ / cell) * cell; z <= bounds.maxZ; z += cell) {
+      for (let x = Math.floor(bounds.minX / cell) * cell; x <= bounds.maxX; x += cell) {
+        const gx = Math.floor(x / cell);
+        const gz = Math.floor(z / cell);
+        const seed = hash2(gx, gz, 1010);
+        if (seed < 0.78) continue;
+        const wx = x + (hash2(gx, gz, 1011) - 0.5) * cell * 0.62;
+        const wz = z + (hash2(gx, gz, 1012) - 0.5) * cell * 0.62;
+        const p = project(wx, wz, 4);
+        if (!onScreen(p, 220)) continue;
+        drawables.push({ sort: wx + wz + 38, draw: () => cadDrawBurntFire(wx, wz, seed, t) });
+      }
+    }
+  }
+
+  function cadDrawBurntFire(x, z, seed, t) {
+    const p = project(x, z, 5);
+    const ps = p.projScale || 1;
+    const s = viewScale * ps * (0.86 + seed * 0.7);
+    cadDrawGroundBlob(x, z, 46 + seed * 36, 18 + seed * 16, seed + 11, cadBurntCharInk(), 8);
+    const flicker = 0.78 + Math.sin(t * 6.2 + seed * 17) * 0.16 + hash2(seed, Math.floor(t * 10), 1013) * 0.14;
+    const flameH = 34 * s * flicker;
+    const flameW = 18 * s * (0.82 + Math.sin(t * 4.8 + seed) * 0.12);
+    cadFillPolygon([
+      { x: p.x - flameW, y: p.y },
+      { x: p.x - flameW * 0.3, y: p.y - flameH * 0.55 },
+      { x: p.x + Math.sin(t * 4 + seed) * flameW * 0.28, y: p.y - flameH },
+      { x: p.x + flameW * 0.35, y: p.y - flameH * 0.46 },
+      { x: p.x + flameW, y: p.y },
+    ], cadBurntFireInk());
+    cadFillPolygon([
+      { x: p.x - flameW * 0.42, y: p.y - flameH * 0.04 },
+      { x: p.x, y: p.y - flameH * 0.72 },
+      { x: p.x + flameW * 0.38, y: p.y - flameH * 0.02 },
+    ], cadBurntFireLightInk());
+    cadDrawSmokePlumeScreen({ x: p.x, y: p.y - flameH * 0.72 }, s, seed + 40, t, {
+      height: 160 + seed * 86,
+      width: 22 + seed * 18,
+      puffs: 7,
+      wind: 46 + hash2(seed, 8, 1014) * 74,
+      speed: 0.044,
+      density: 0.5,
+      outline: true,
+    });
+  }
+
+  function cadDrawRuinsGround(t) {
+    const bounds = stageVisibleBounds(RUINS_LIMIT, 640);
+    cadFillStagePlane(bounds, cadRuinsGroundInk(), cadRuinsShadowInk());
+    for (let z = Math.floor(bounds.minZ / 118) * 118; z <= bounds.maxZ; z += 118) {
+      const pts = [];
+      for (let x = bounds.minX; x <= bounds.maxX; x += 86) {
+        const y = 3 + hash2(Math.floor(x / 100), Math.floor(z / 100), 951) * 12;
+        pts.push(project(x + Math.sin(z / 190) * 16, z, y));
+      }
+      cadPolyline(pts, 1, true, cadRuinsShadowInk());
+    }
+    for (let x = Math.floor(bounds.minX / 154) * 154; x <= bounds.maxX; x += 154) {
+      const pts = [];
+      for (let z = bounds.minZ; z <= bounds.maxZ; z += 94) {
+        pts.push(project(x + Math.sin(z / 260) * 20, z, 2));
+      }
+      cadPolyline(pts, 1, true, cadRuinsShadowInk());
+    }
+    for (let i = 0; i < 22; i += 1) {
+      const x = -780 + i * 76;
+      const z = 420 + Math.sin(i * 1.4) * 78;
+      const p = project(x, z, 3);
+      if (onScreen(p, 90)) cadLine(p.x - 14 * viewScale, p.y, p.x + 18 * viewScale, p.y - 6 * viewScale, 1, cadRuinsShadowInk());
+    }
+  }
+
+  function cadAddRuinsArchitecture(drawables, t) {
+    const pieces = [
+      { type: "wall", x: -560, z: -210, w: 72, d: 430, h: 230, seed: 1 },
+      { type: "wall", x: -245, z: -330, w: 470, d: 62, h: 176, seed: 2 },
+      { type: "wall", x: 388, z: -130, w: 64, d: 360, h: 205, seed: 3 },
+      { type: "wall", x: 60, z: 430, w: 540, d: 58, h: 136, seed: 4 },
+      { type: "arch", x: -22, z: -164, w: 260, d: 64, h: 222, seed: 5 },
+      { type: "column", x: -350, z: 74, h: 220, seed: 6 },
+      { type: "column", x: -202, z: 88, h: 172, seed: 7 },
+      { type: "column", x: 224, z: 116, h: 236, seed: 8 },
+      { type: "column", x: 372, z: 138, h: 154, seed: 9 },
+      { type: "column", x: 24, z: 232, h: 198, seed: 10 },
+      { type: "wall", x: -1320, z: -840, w: 620, d: 64, h: 198, seed: 11 },
+      { type: "wall", x: -1640, z: -610, w: 64, d: 510, h: 236, seed: 12 },
+      { type: "column", x: -1160, z: -650, h: 248, seed: 13 },
+      { type: "column", x: -1020, z: -590, h: 184, seed: 14 },
+      { type: "wall", x: 1120, z: -840, w: 600, d: 62, h: 178, seed: 15 },
+      { type: "arch", x: 1320, z: -570, w: 310, d: 68, h: 252, seed: 16 },
+      { type: "column", x: 950, z: -610, h: 214, seed: 17 },
+      { type: "wall", x: -1420, z: 1120, w: 68, d: 620, h: 206, seed: 18 },
+      { type: "arch", x: -1120, z: 1320, w: 360, d: 72, h: 232, seed: 19 },
+      { type: "column", x: -890, z: 1100, h: 176, seed: 20 },
+      { type: "wall", x: 1460, z: 980, w: 680, d: 66, h: 226, seed: 21 },
+      { type: "wall", x: 1790, z: 1260, w: 70, d: 520, h: 168, seed: 22 },
+      { type: "column", x: 1260, z: 1180, h: 256, seed: 23 },
+      { type: "column", x: 1620, z: 1280, h: 192, seed: 24 },
+      { type: "wall", x: 40, z: -1520, w: 520, d: 70, h: 286, seed: 25 },
+      { type: "arch", x: 260, z: -1300, w: 260, d: 70, h: 276, seed: 26 },
+      { type: "column", x: -210, z: -1360, h: 222, seed: 27 },
+      { type: "wall", x: -2100, z: 90, w: 76, d: 760, h: 220, seed: 28 },
+      { type: "column", x: -1900, z: -90, h: 202, seed: 29 },
+      { type: "column", x: -1880, z: 270, h: 248, seed: 30 },
+    ];
+    for (const piece of pieces) {
+      const base = project(piece.x, piece.z);
+      const top = project(piece.x, piece.z, piece.h || 220);
+      if (!onScreen(base, 260) && !onScreen(top, 260)) continue;
+      drawables.push({
+        sort: piece.x + piece.z + (piece.d || 44) * 0.5,
+        draw: () => piece.type === "arch"
+          ? cadDrawRuinArch(piece, t)
+          : piece.type === "column"
+            ? cadDrawBrokenColumn(piece.x, piece.z, piece.h, piece.seed)
+            : cadDrawRuinWall(piece),
+      });
+    }
+  }
+
+  function cadDrawRuinWall(piece) {
+    const lineInk = cadRuinsShadowInk();
+    const h = piece.h * (0.72 + hash2(piece.seed, 1, 952) * 0.36);
+    cadIsoBox(piece.x, piece.z, piece.w, piece.d, h, cadRuinsWallInk(), cadRuinsSideInk(), null, lineInk);
+    const frontZ = piece.z + piece.d / 2 + 1;
+    for (let i = 0; i < 6; i += 1) {
+      const wx = piece.x - piece.w * 0.38 + i * piece.w * 0.15 + hash2(piece.seed, i, 953) * 16;
+      const y1 = 30 + hash2(piece.seed, i, 954) * h * 0.42;
+      const y2 = Math.min(h - 18, y1 + 24 + hash2(piece.seed, i, 955) * 54);
+      if (piece.w > piece.d) cadFaceRect(wx - 16, wx + 18, frontZ, y1, y2, 255, lineInk);
+    }
+    for (let i = 0; i < 5; i += 1) {
+      const a = project(piece.x - piece.w * 0.42 + hash2(piece.seed, i, 956) * piece.w * 0.84, frontZ + 2, h * (0.18 + i * 0.13));
+      const end = project(piece.x - piece.w * 0.28 + hash2(piece.seed, i, 957) * piece.w * 0.56, frontZ + 2, h * (0.26 + i * 0.13));
+      cadLine(a.x, a.y, end.x, end.y, 1, lineInk);
+    }
+  }
+
+  function cadDrawBrokenColumn(x, z, h, seed) {
+    const lineInk = cadRuinsShadowInk();
+    const segments = 4 + Math.floor(hash2(seed, h, 958) * 3);
+    let y = 0;
+    for (let i = 0; i < segments; i += 1) {
+      const sh = h / segments - 4 + hash2(seed, i, 959) * 7;
+      const offX = (hash2(seed, i, 960) - 0.5) * 8;
+      cadIsoBoxAtY(x + offX, z, 42, 42, y, sh, cadRuinsWallInk(), cadRuinsSideInk(), null, lineInk);
+      if (i > 0) {
+        const p = project(x + offX, z, y);
+        cadLine(p.x - 22 * viewScale, p.y, p.x + 22 * viewScale, p.y - 5 * viewScale, 1, lineInk);
+      }
+      y += sh + 2;
+    }
+    const top = project(x, z, y + 6);
+    cadEllipse(top.x, top.y, 28 * viewScale * (top.projScale || 1), 10 * viewScale * (top.projScale || 1), false, 1, lineInk);
+  }
+
+  function cadDrawRuinArch(piece) {
+    const lineInk = cadRuinsShadowInk();
+    const left = piece.x - piece.w * 0.36;
+    const right = piece.x + piece.w * 0.36;
+    cadIsoBox(left, piece.z, 44, piece.d, piece.h, cadRuinsWallInk(), cadRuinsSideInk(), null, lineInk);
+    cadIsoBox(right, piece.z, 44, piece.d, piece.h * 0.92, cadRuinsWallInk(), cadRuinsSideInk(), null, lineInk);
+    cadIsoBoxAtY(piece.x, piece.z, piece.w, piece.d, piece.h * 0.78, 46, cadRuinsWallInk(), cadRuinsSideInk(), cadRuinsWallInk(), lineInk);
+    const top = project(piece.x, piece.z + piece.d / 2 + 2, piece.h + 28);
+    cadEllipse(top.x, top.y, 102 * viewScale * (top.projScale || 1), 48 * viewScale * (top.projScale || 1), false, 2, lineInk);
+  }
+
+  function cadAddRuinsRubble(drawables) {
+    const bounds = stageVisibleBounds(RUINS_LIMIT, 360);
+    const cell = 118;
+    for (let z = Math.floor(bounds.minZ / cell) * cell; z <= bounds.maxZ; z += cell) {
+      for (let x = Math.floor(bounds.minX / cell) * cell; x <= bounds.maxX; x += cell) {
+        const gx = Math.floor(x / cell);
+        const gz = Math.floor(z / cell);
+        const seed = hash2(gx, gz, 971);
+        if (seed < 0.62) continue;
+        const wx = x + (hash2(gx, gz, 972) - 0.5) * cell;
+        const wz = z + (hash2(gx, gz, 973) - 0.5) * cell;
+        const p = project(wx, wz, 3);
+        if (!onScreen(p, 80)) continue;
+        drawables.push({ sort: wx + wz + 5, draw: () => cadDrawRuinRubble(wx, wz, seed) });
+      }
+    }
+  }
+
+  function cadDrawRuinRubble(x, z, seed) {
+    const count = 2 + Math.floor(seed * 4);
+    for (let i = 0; i < count; i += 1) {
+      const wx = x + (hash2(seed, i, 974) - 0.5) * 48;
+      const wz = z + (hash2(seed, i, 975) - 0.5) * 42;
+      cadDrawBoulder(wx, wz, 7 + hash2(seed, i, 976) * 18, seed + i);
+    }
+  }
+
+  function cadDrawTheaterStage(t) {
+    const bounds = stageVisibleBounds(THEATER_LIMIT, 520);
+    cadFillStagePlane(bounds, colorMode === "mono" ? 255 : [215, 203, 177], cadTheaterLineInk());
+    const lineInk = cadTheaterLineInk();
+    cadIsoBox(0, 170, 980, 640, 38, cadTheaterFloorInk(), colorMode === "mono" ? 255 : [132, 82, 59], cadTheaterFloorInk(), lineInk);
+    cadIsoBox(-42, 52, 410, 248, 76, cadTheaterPropInk(), colorMode === "mono" ? 255 : [162, 126, 88], cadTheaterPropInk(), lineInk);
+    for (let x = -454; x <= 454; x += 42) {
+      const a = project(x, -142, 42);
+      const b = project(x + 12, 466, 42);
+      cadLine(a.x, a.y, b.x, b.y, 1, lineInk);
+    }
+    const backZ = -176;
+    cadFaceRect(-520, 520, backZ, 38, 430, cadTheaterBackInk(), lineInk);
+    cadFaceRect(-520, -336, backZ + 2, 38, 420, cadTheaterCurtainInk(), lineInk);
+    cadFaceRect(336, 520, backZ + 2, 38, 420, cadTheaterCurtainInk(), lineInk);
+    cadFaceRect(-520, 520, backZ + 4, 382, 448, cadTheaterGoldInk(), lineInk);
+    for (let i = -4; i <= 4; i += 1) {
+      const x = i * 110;
+      cadFaceRect(x - 7, x + 7, backZ + 6, 38, 382, cadTheaterGoldInk(), lineInk);
+    }
+    cadIsoBox(-430, 540, 220, 54, 18, cadTheaterGoldInk(), colorMode === "mono" ? 255 : [144, 102, 66], cadTheaterGoldInk(), lineInk);
+    cadIsoBox(430, 540, 220, 54, 18, cadTheaterGoldInk(), colorMode === "mono" ? 255 : [144, 102, 66], cadTheaterGoldInk(), lineInk);
+    for (let row = 0; row < 5; row += 1) {
+      const z = 558 + row * 48;
+      cadPolyline([
+        project(-500 + row * 20, z, 2),
+        project(0, z + 38, 2),
+        project(500 - row * 20, z, 2),
+      ], 1, true, lineInk);
+    }
+    for (let i = 0; i < 12; i += 1) {
+      const lamp = project(-438 + i * 80, -166, 468 + Math.sin(t * 0.8 + i) * 3);
+      cadEllipse(lamp.x, lamp.y, 10 * viewScale, 6 * viewScale, false, 1, lineInk);
+      if (colorMode !== "mono") cadDot(lamp.x, lamp.y, 2, [244, 220, 130]);
+    }
+  }
+
+  function cadAddTheaterActors(drawables, t) {
+    const actors = theaterActors();
+    for (let i = 0; i < actors.length; i += 1) {
+      const actor = actors[i];
+      const y = theaterFloorY(actor.x, actor.z);
+      const p = project(actor.x, actor.z, y);
+      if (!onScreen(p, 170)) continue;
+      drawables.push({
+        sort: actor.x + actor.z + y + 34 + i * 0.01,
+        draw: () => cadDrawFigure(p, t * 0.42 + actor.phase, CAD_PERSON_SCALE * actor.scale, false, actor.pose, actor.facing, ACTIVE_FIGURE_VARIANT),
+      });
+    }
+  }
+
+  function theaterActors() {
+    return [
+      { x: -214, z: 36, scale: 1.02, facing: 1, pose: "standing", phase: 0.2, line: 0 },
+      { x: -82, z: -4, scale: 0.98, facing: -1, pose: "walker", phase: 1.6, line: 1 },
+      { x: 54, z: 82, scale: 1.02, facing: 1, pose: "standing", phase: 2.8, line: 2 },
+      { x: 206, z: 8, scale: 0.98, facing: -1, pose: "stoop", phase: 4.1, line: 3 },
+      { x: -320, z: 248, scale: 1, facing: 1, pose: "walker", phase: 5.2, line: 4 },
+      { x: 322, z: 242, scale: 1, facing: -1, pose: "standing", phase: 6.5, line: 5 },
+    ];
+  }
+
+  function theaterFloorY(x, z) {
+    if (Math.abs(x + 42) < 205 && Math.abs(z - 52) < 124) return 82;
+    if (Math.abs(x) < 490 && Math.abs(z - 170) < 320) return 42;
+    return 0;
+  }
+
+  function theaterLines() {
+    if (languageMode === "en") {
+      return [
+        "To be, or not to be; the shadow keeps the question.",
+        "The world has become a stage, but the exit forgot my name.",
+        "Tomorrow repeats itself until even the dust learns its cue.",
+        "After this, only silence knows how to answer.",
+        "Even you, my friend, stand among the knives.",
+        "A window breaks into light before anyone speaks.",
+      ];
+    }
+    return [
+      "あるか、ないか。影の口には、その問いだけが残る。",
+      "世界はすべて舞台になったのに、出口だけが名前を忘れている。",
+      "明日、また明日、また明日。灰まで自分の出番を覚えている。",
+      "このあとに答えられるのは、たぶん沈黙だけだ。",
+      "友よ、お前までもが刃物の側に立っているのか。",
+      "誰も話す前に、窓のほうから光が割れて入ってくる。",
+    ];
+  }
+
+  function stageVisibleBounds(limit, margin = 420) {
+    const bounds = visibleWorldBounds(margin);
+    return {
+      minX: clamp(bounds.minX, -limit, limit),
+      maxX: clamp(bounds.maxX, -limit, limit),
+      minZ: clamp(bounds.minZ, -limit, limit),
+      maxZ: clamp(bounds.maxZ, -limit, limit),
+    };
+  }
+
+  function cadFillStagePlane(bounds, fillInk, lineInk) {
+    const pts = [
+      project(bounds.minX, bounds.minZ, 0),
+      project(bounds.maxX, bounds.minZ, 0),
+      project(bounds.maxX, bounds.maxZ, 0),
+      project(bounds.minX, bounds.maxZ, 0),
+    ];
+    cadFillPolygon(pts, fillInk);
+    cadPolygon(pts, 1, false, lineInk);
+  }
+
+  function cadFillScreen(ink) {
+    cadFillPolygon([
+      { x: 0, y: 0 },
+      { x: cadW, y: 0 },
+      { x: cadW, y: cadH },
+      { x: 0, y: cadH },
+    ], ink);
+  }
+
+  function cadDrawGroundBlob(x, z, rx, rz, seed, ink, steps = 12) {
+    const center = project(x, z, 1);
+    const scale = viewScale * (center.projScale || 1);
+    const pts = [];
+    for (let i = 0; i < steps; i += 1) {
+      const a = (i / steps) * Math.PI * 2;
+      const wobble = 0.72 + hash2(seed, i, 1091) * 0.56;
+      pts.push(project(
+        x + Math.cos(a) * rx * wobble,
+        z + Math.sin(a) * rz * wobble,
+        1,
+      ));
+    }
+    cadFillPolygon(pts, ink);
+    if (rx * scale > 42 || rz * scale > 20) cadPolygon(pts, 1, false, ink);
+  }
+
+  function cadBurntGroundInk() {
+    return colorMode === "mono" ? 255 : BURNT_GROUND_INK;
+  }
+
+  function cadBurntAshInk() {
+    return colorMode === "mono" ? 0 : BURNT_ASH_INK;
+  }
+
+  function cadBurntCharInk() {
+    return colorMode === "mono" ? 0 : BURNT_CHAR_INK;
+  }
+
+  function cadBurntEmberInk() {
+    return colorMode === "mono" ? 0 : BURNT_EMBER_INK;
+  }
+
+  function cadBurntSkyInk() {
+    return colorMode === "mono" ? 255 : BURNT_SKY_INK;
+  }
+
+  function cadBurntSmokeInk(seed = 0, lift = 0, tone = 0) {
+    const alpha = clamp(
+      0.72 - clamp(lift, 0, 1) * 0.18 + Math.max(0, -tone) * 0.12 - Math.max(0, tone) * 0.08,
+      0.46,
+      0.86,
+    );
+    if (colorMode === "mono") return { rgb: 0, alpha: alpha * 0.96 };
+    const drift = hash2(seed, 12, 1092) * 18 - 8;
+    const heightLift = clamp(lift, 0, 1) * 44;
+    const toneLift = tone * 26;
+    return {
+      rgb: [
+        clamp(BURNT_SMOKE_INK[0] + drift + heightLift + toneLift, 52, 152),
+        clamp(BURNT_SMOKE_INK[1] + drift + heightLift * 0.95 + toneLift, 50, 148),
+        clamp(BURNT_SMOKE_INK[2] + drift + heightLift * 0.88 + toneLift, 48, 142),
+      ],
+      alpha,
+    };
+  }
+
+  function cadBurntFireInk() {
+    return colorMode === "mono" ? 0 : BURNT_FIRE_INK;
+  }
+
+  function cadBurntFireLightInk() {
+    return colorMode === "mono" ? 255 : BURNT_FIRE_LIGHT_INK;
+  }
+
+  function cadBurntWallInk(seed = 0) {
+    if (colorMode === "mono") return 255;
+    const soot = hash2(seed, 21, 1093) * 20;
+    return [clamp(70 - soot, 42, 76), clamp(57 - soot, 38, 62), clamp(47 - soot, 33, 54)];
+  }
+
+  function cadBurntWallSideInk(seed = 0) {
+    if (colorMode === "mono") return 255;
+    const soot = hash2(seed, 22, 1094) * 18;
+    return [clamp(45 - soot, 28, 48), clamp(39 - soot, 26, 43), clamp(34 - soot, 24, 39)];
+  }
+
+  function cadBurntFloorInk(seed = 0) {
+    if (colorMode === "mono") return 255;
+    const soot = hash2(seed, 23, 1095) * 22;
+    return [clamp(86 - soot, 52, 92), clamp(66 - soot, 42, 72), clamp(48 - soot, 32, 56)];
+  }
+
+  function cadBurntRoofInk(seed = 0) {
+    if (colorMode === "mono") return 0;
+    const ash = hash2(seed, 24, 1096) * 18;
+    return [clamp(42 + ash, 36, 62), clamp(34 + ash * 0.7, 30, 48), clamp(29 + ash * 0.55, 26, 42)];
+  }
+
+  function cadRuinsGroundInk() {
+    return colorMode === "mono" ? 255 : RUINS_GROUND_INK;
+  }
+
+  function cadRuinsWallInk() {
+    return colorMode === "mono" ? 255 : RUINS_WALL_INK;
+  }
+
+  function cadRuinsSideInk() {
+    return colorMode === "mono" ? 255 : RUINS_SIDE_INK;
+  }
+
+  function cadRuinsShadowInk() {
+    return colorMode === "mono" ? 0 : RUINS_SHADOW_INK;
+  }
+
+  function cadTheaterFloorInk() {
+    return colorMode === "mono" ? 255 : THEATER_FLOOR_INK;
+  }
+
+  function cadTheaterBackInk() {
+    return colorMode === "mono" ? 255 : THEATER_BACK_INK;
+  }
+
+  function cadTheaterCurtainInk() {
+    return colorMode === "mono" ? 255 : THEATER_CURTAIN_INK;
+  }
+
+  function cadTheaterGoldInk() {
+    return colorMode === "mono" ? 255 : THEATER_GOLD_INK;
+  }
+
+  function cadTheaterPropInk() {
+    return colorMode === "mono" ? 255 : THEATER_PROP_INK;
+  }
+
+  function cadTheaterLineInk() {
+    return colorMode === "mono" ? 0 : [54, 38, 31];
+  }
+
   function renderCadInterior(t) {
     if (interiorKind === "seaHouse") {
       cadDrawSeaHouseInterior(t);
@@ -1537,6 +3151,16 @@
       const playerFacing = Math.cos(player.facing || 0) < 0 ? -1 : 1;
       cadDrawFigure(projectRoom(player.roomX, player.roomZ), t, CAD_PERSON_SCALE, true, player.sitting ? "seated" : "walker", playerFacing, ACTIVE_FIGURE_VARIANT);
       cadDashLine(W * 0.5 - 38 * viewScale, H * 0.82, W * 0.5 + 38 * viewScale, H * 0.82, 10, 8, 2, cadSeaSandLineInk());
+      return;
+    }
+    if (interiorKind === "museum") {
+      cadDrawMuseumInterior(t);
+      for (const memory of memories) {
+        if (memoryInterior(memory) === "museum" && !memory.collected) cadDrawInteriorWisp(memory.x, memory.z, t);
+      }
+      const playerFacing = Math.cos(player.facing || 0) < 0 ? -1 : 1;
+      cadDrawFigure(projectRoom(player.roomX, player.roomZ), t, CAD_PERSON_SCALE, true, player.sitting ? "seated" : "walker", playerFacing, ACTIVE_FIGURE_VARIANT);
+      cadDashLine(W * 0.5 - 42 * viewScale, H * 0.82, W * 0.5 + 42 * viewScale, H * 0.82, 10, 8, 2, cadMuseumLineInk());
       return;
     }
     cadDrawInteriorRoom();
@@ -1629,6 +3253,25 @@
       drawNpcSpeechBubble(anchor, spirit.speechText, spirit.speechAge, spirit.speechTimer, t + spirit.speechSeed, drawn);
       drawn += 1;
       if (drawn >= 2) return;
+    }
+  }
+
+  function drawTheaterSpeechBubbles(t) {
+    if (mode !== "world" || stageMode !== "theater") return;
+    const lines = theaterLines();
+    const actors = theaterActors();
+    let drawn = 0;
+    for (let i = 0; i < actors.length; i += 1) {
+      const actor = actors[i];
+      const cycle = (t * 0.085 + actor.phase * 0.07) % 1;
+      if (cycle > 0.76 && drawn > 1) continue;
+      const base = project(actor.x, actor.z, theaterFloorY(actor.x, actor.z));
+      if (!onScreen(base, 220)) continue;
+      const s = viewScale * CAD_PERSON_SCALE * actor.scale * (base.projScale || 1);
+      const anchor = { x: base.x + actor.facing * 12 * s, y: base.y - 152 * s };
+      drawNpcSpeechBubble(anchor, lines[actor.line % lines.length], 1.2, 7.2, actor.phase * 100 + i * 19, drawn);
+      drawn += 1;
+      if (drawn >= 4) return;
     }
   }
 
@@ -1730,7 +3373,10 @@
   function cadDot(x, y, thickness = 1, ink = 0) {
     const px = Math.round(x);
     const py = Math.round(y);
-    const [rInk, gInk, bInk] = cadInkRgb(ink);
+    const { rgb, alpha } = cadInkInfo(ink);
+    const [rInk, gInk, bInk] = rgb;
+    const blend = alpha < 0.999;
+    const invAlpha = 1 - alpha;
     const r = Math.max(0, Math.floor((thickness - 1) / 2));
     for (let dy = -r; dy <= r; dy += 1) {
       const yy = py + dy;
@@ -1739,11 +3385,27 @@
         const xx = px + dx;
         if (xx < 0 || xx >= cadW) continue;
         const o = (yy * cadW + xx) * 4;
-        cadPixels[o] = rInk;
-        cadPixels[o + 1] = gInk;
-        cadPixels[o + 2] = bInk;
+        if (blend) {
+          cadPixels[o] = cadPixels[o] * invAlpha + rInk * alpha;
+          cadPixels[o + 1] = cadPixels[o + 1] * invAlpha + gInk * alpha;
+          cadPixels[o + 2] = cadPixels[o + 2] * invAlpha + bInk * alpha;
+        } else {
+          cadPixels[o] = rInk;
+          cadPixels[o + 1] = gInk;
+          cadPixels[o + 2] = bInk;
+        }
       }
     }
+  }
+
+  function cadInkInfo(ink) {
+    if (ink && typeof ink === "object" && !Array.isArray(ink)) {
+      return {
+        rgb: cadInkRgb(ink.rgb ?? ink.color ?? 0),
+        alpha: clamp(Number.isFinite(ink.alpha) ? ink.alpha : 1, 0, 1),
+      };
+    }
+    return { rgb: cadInkRgb(ink), alpha: 1 };
   }
 
   function cadInkRgb(ink) {
@@ -2413,7 +4075,7 @@
         if (seed < 0.12) continue;
         const wx = gx * step + (hash2(gx, gz, 702) - 0.5) * step * 1.1;
         const wz = gz * step + (hash2(gx, gz, 703) - 0.5) * step * 1.1;
-        if (isRiver(wx, wz, -10) || distance(wx, wz, INN.x, INN.z) < 82) continue;
+        if (isRiver(wx, wz, -10) || distance(wx, wz, INN.x, INN.z) < 82 || insideMuseum(wx, wz, 62)) continue;
         const p = project(wx, wz, terrainHeight(wx, wz) * 0.18);
         if (!onScreen(p, 80)) continue;
         const ps = p.projScale || 1;
@@ -2691,6 +4353,39 @@
     for (const path of paths) cadPolyline(path.map((p) => project(p.x, p.z)), 2, true);
   }
 
+  function cadDrawMuseumPath() {
+    const door = museumDoor();
+    const lineInk = cadMuseumLineInk();
+    const porch = [
+      project(MUSEUM.x - 130, MUSEUM.z + MUSEUM.d / 2 + 20, 1),
+      project(MUSEUM.x + 130, MUSEUM.z + MUSEUM.d / 2 + 20, 1),
+      project(MUSEUM.x + 168, MUSEUM.z + MUSEUM.d / 2 + 128, 1),
+      project(MUSEUM.x - 168, MUSEUM.z + MUSEUM.d / 2 + 128, 1),
+    ];
+    cadFillPolygon(porch, cadMuseumPlazaInk());
+    cadPolygon(porch, 1, false, lineInk);
+    for (let i = -3; i <= 3; i += 1) {
+      const x = MUSEUM.x + i * 42;
+      const a = project(x, MUSEUM.z + MUSEUM.d / 2 + 28, 2);
+      const b = project(x + 22, MUSEUM.z + MUSEUM.d / 2 + 116, 2);
+      cadLine(a.x, a.y, b.x, b.y, 1, lineInk);
+    }
+    const paths = [
+      [
+        { x: LAOCOON.x + 20, z: LAOCOON.z + 88 },
+        { x: -176, z: 384 },
+        { x: MUSEUM.x + 118, z: MUSEUM.z + 192 },
+        door,
+      ],
+      [
+        { x: POND.x + 112, z: POND.z + 42 },
+        { x: MUSEUM.x - 118, z: MUSEUM.z + 188 },
+        door,
+      ],
+    ];
+    for (const path of paths) cadPolyline(path.map((p) => project(p.x, p.z, 2)), 2, true, lineInk);
+  }
+
   function cadDrawGrass(t) {
     const bounds = visibleWorldBounds(110);
     const minX = bounds.minX;
@@ -2709,7 +4404,7 @@
         const z = gz * step;
         const h0 = hash2(gx, gz, 19);
         const skipLimit = 0.22;
-        if (h0 < skipLimit || isRiver(x, z, 12) || distance(x, z, INN.x, INN.z) < 88) continue;
+        if (h0 < skipLimit || isRiver(x, z, 12) || distance(x, z, INN.x, INN.z) < 88 || insideMuseum(x, z, 58)) continue;
         const ox = (hash2(gx, gz, 3) - 0.5) * step * 0.9;
         const oz = (hash2(gx, gz, 7) - 0.5) * step * 0.9;
         const p = project(x + ox, z + oz);
@@ -2908,6 +4603,65 @@
     return colorMode === "mono" ? 0 : BRIDGE_LINE_INK;
   }
 
+  function cadDrawMuseum(t) {
+    const lineInk = cadMuseumLineInk();
+    const w = MUSEUM.w;
+    const d = MUSEUM.d;
+    const h = MUSEUM.h;
+    cadIsoBox(MUSEUM.x, MUSEUM.z, w, d, h, cadMuseumWallInk(), cadMuseumSideInk(), null, lineInk);
+    cadDrawRoof(MUSEUM.x, MUSEUM.z, w + 58, d + 44, h + 8, 34, cadMuseumRoofInk(), lineInk);
+    cadDrawRoofFascia(MUSEUM.x, MUSEUM.z, w + 58, d + 44, h + 8, 12, cadMuseumRoofInk(), lineInk);
+    cadIsoBox(MUSEUM.x - 24, MUSEUM.z - 18, 178, 150, h + 82, cadMuseumWallInk(), cadMuseumSideInk(), null, lineInk);
+    cadDrawRoof(MUSEUM.x - 24, MUSEUM.z - 18, 206, 178, h + 90, 26, cadMuseumRoofInk(), lineInk);
+
+    const frontZ = MUSEUM.z + d / 2 + 0.5;
+    for (let i = -3; i <= 3; i += 1) {
+      const cx = MUSEUM.x + i * 54;
+      cadFaceRect(cx - 8, cx + 8, frontZ + 1, 0, 152, cadMuseumStoneInk(), lineInk);
+      const cap = [
+        project(cx - 19, frontZ + 2, 152),
+        project(cx + 19, frontZ + 2, 152),
+        project(cx + 15, frontZ + 2, 166),
+        project(cx - 15, frontZ + 2, 166),
+      ];
+      cadFillPolygon(cap, cadMuseumStoneInk());
+      cadPolygon(cap, 1, false, lineInk);
+    }
+
+    cadFaceRect(MUSEUM.x - 34, MUSEUM.x + 32, frontZ + 2, 0, 126, cadMuseumDoorInk(), lineInk);
+    const rows = [
+      [178, 236],
+      [258, 318],
+    ];
+    for (const row of rows) {
+      for (let i = -3; i <= 3; i += 1) {
+        if (i === 0 && row[0] < 200) continue;
+        const wx = MUSEUM.x + i * 56;
+        cadFaceRect(wx - 18, wx + 18, frontZ + 1, row[0], row[1], cadMuseumGlassInk(), lineInk);
+        const mid = project(wx, frontZ + 2, row[0]);
+        const top = project(wx, frontZ + 2, row[1]);
+        cadLine(mid.x, mid.y, top.x, top.y, 1, lineInk);
+      }
+    }
+
+    const sideX = MUSEUM.x + w / 2 + 1;
+    for (const row of rows) {
+      for (let i = 0; i < 5; i += 1) {
+        const wz = MUSEUM.z - d * 0.34 + i * d * 0.17;
+        cadSideFaceRect(sideX, wz - 16, wz + 16, row[0] - 10, row[1] - 6, cadMuseumGlassInk(), lineInk);
+      }
+    }
+
+    for (let step = 0; step < 4; step += 1) {
+      const z = frontZ + 22 + step * 21;
+      const ww = 156 + step * 46;
+      cadIsoBox(MUSEUM.x - 2, z, ww, 18, 8, cadMuseumStoneInk(), cadMuseumSideInk(), cadMuseumPlazaInk(), lineInk);
+    }
+
+    const glint = project(MUSEUM.x - 112, frontZ + 3, 334 + Math.sin(t * 0.7) * 3);
+    cadLine(glint.x - 24 * viewScale, glint.y, glint.x + 24 * viewScale, glint.y - 9 * viewScale, 1, lineInk);
+  }
+
   function cadInnPieces() {
     return [
       { x: INN.x, z: INN.z, w: 286, d: 230, h: 268, roof: 54, label: "main" },
@@ -3046,6 +4800,38 @@
 
   function cadInnDoorInk() {
     return colorMode === "mono" ? 0 : INN_DOOR_INK;
+  }
+
+  function cadMuseumWallInk() {
+    return colorMode === "mono" ? 255 : MUSEUM_WALL_INK;
+  }
+
+  function cadMuseumSideInk() {
+    return colorMode === "mono" ? 255 : MUSEUM_SIDE_INK;
+  }
+
+  function cadMuseumRoofInk() {
+    return colorMode === "mono" ? 255 : MUSEUM_ROOF_INK;
+  }
+
+  function cadMuseumStoneInk() {
+    return colorMode === "mono" ? 255 : MUSEUM_STONE_INK;
+  }
+
+  function cadMuseumGlassInk() {
+    return colorMode === "mono" ? 255 : MUSEUM_GLASS_INK;
+  }
+
+  function cadMuseumDoorInk() {
+    return colorMode === "mono" ? 0 : [108, 101, 86];
+  }
+
+  function cadMuseumPlazaInk() {
+    return colorMode === "mono" ? 255 : [198, 191, 168];
+  }
+
+  function cadMuseumLineInk() {
+    return colorMode === "mono" ? 0 : [70, 70, 62];
   }
 
   function cadDrawHotSpring(t) {
@@ -3249,7 +5035,12 @@
         const grove = hash2(Math.floor(px / 360), Math.floor(pz / 360), 94);
         const threshold = Math.pow(density, 1.12) * (0.08 + grove * 0.25);
         if (seed > threshold) continue;
-        if (isRiver(px, pz, 52) || distance(px, pz, INN.x, INN.z) < 150 || distance(px, pz, LAOCOON.x, LAOCOON.z) < 120) continue;
+        if (
+          isRiver(px, pz, 52) ||
+          distance(px, pz, INN.x, INN.z) < 150 ||
+          distance(px, pz, LAOCOON.x, LAOCOON.z) < 120 ||
+          distance(px, pz, MUSEUM.x, MUSEUM.z) < 330
+        ) continue;
 
         const tree = makeProceduralTree(px, pz, gx, gz, seed, density);
         const base = project(tree.x, tree.z);
@@ -3261,7 +5052,7 @@
           const ox = (hash2(gx, gz, 102) - 0.5) * cell * 0.72;
           const oz = (hash2(gx, gz, 103) - 0.5) * cell * 0.72;
           const sibling = makeProceduralTree(px + ox, pz + oz, gx + 17, gz - 11, seed + 0.27, density);
-          if (!isRiver(sibling.x, sibling.z, 46)) {
+          if (!isRiver(sibling.x, sibling.z, 46) && distance(sibling.x, sibling.z, MUSEUM.x, MUSEUM.z) > 330) {
             drawables.push({ sort: sibling.x + sibling.z + 25, draw: () => cadDrawTree(sibling, t) });
           }
         }
@@ -4470,6 +6261,217 @@
     cadDashLine(exitA.x, exitA.y, exitB.x, exitB.y, 10, 8, 2, lineInk);
   }
 
+  function cadDrawMuseumInterior(t) {
+    const floorInk = colorMode === "mono" ? 255 : [218, 215, 198];
+    const wallInk = colorMode === "mono" ? 255 : [238, 236, 222];
+    const sideInk = colorMode === "mono" ? 255 : [210, 209, 196];
+    const lineInk = cadMuseumLineInk();
+    const floor = [
+      projectRoom(-270, -190),
+      projectRoom(270, -190),
+      projectRoom(270, 220),
+      projectRoom(-270, 220),
+    ];
+    cadFillPolygon(floor, floorInk);
+    cadPolygon(floor, 2, false, lineInk);
+
+    for (let x = -240; x <= 240; x += 40) {
+      const a = projectRoom(x, -170, 1);
+      const b = projectRoom(x, 196, 1);
+      cadLine(a.x, a.y, b.x, b.y, 1, lineInk);
+    }
+    for (let z = -160; z <= 200; z += 40) {
+      const a = projectRoom(-250, z, 1);
+      const b = projectRoom(250, z, 1);
+      cadLine(a.x, a.y, b.x, b.y, 1, lineInk);
+    }
+
+    const back = [
+      projectRoom(-270, -190, 0),
+      projectRoom(270, -190, 0),
+      projectRoom(270, -190, 188),
+      projectRoom(-270, -190, 188),
+    ];
+    cadFillPolygon(back, wallInk);
+    cadPolygon(back, 2, false, lineInk);
+    const leftWall = [
+      projectRoom(-270, -190, 0),
+      projectRoom(-270, 220, 0),
+      projectRoom(-270, 220, 112),
+      projectRoom(-270, -190, 188),
+    ];
+    const rightWall = [
+      projectRoom(270, -190, 0),
+      projectRoom(270, 220, 0),
+      projectRoom(270, 220, 112),
+      projectRoom(270, -190, 188),
+    ];
+    cadFillPolygon(leftWall, sideInk);
+    cadFillPolygon(rightWall, sideInk);
+    cadPolygon(leftWall, 1, false, lineInk);
+    cadPolygon(rightWall, 1, false, lineInk);
+
+    const backPaintings = [
+      { x: -218, y: 78, w: 70, h: 78, seed: 1 },
+      { x: -118, y: 58, w: 82, h: 102, seed: 2 },
+      { x: 0, y: 72, w: 96, h: 74, seed: 3 },
+      { x: 126, y: 54, w: 78, h: 106, seed: 4 },
+      { x: 218, y: 82, w: 58, h: 70, seed: 5 },
+    ];
+    for (const art of backPaintings) cadDrawMuseumBackPainting(art.x, art.y, art.w, art.h, art.seed);
+    for (let i = 0; i < 4; i += 1) {
+      cadDrawMuseumSidePainting(-270, -122 + i * 86, 42, 76, 31 + i, -1);
+      cadDrawMuseumSidePainting(270, -100 + i * 82, 38, 70, 51 + i, 1);
+    }
+
+    const objects = [
+      { x: -170, z: -78, seed: 11, kind: "figure" },
+      { x: -64, z: -92, seed: 12, kind: "bust" },
+      { x: 86, z: -70, seed: 13, kind: "laocoon" },
+      { x: 184, z: -38, seed: 14, kind: "torso" },
+      { x: -206, z: 54, seed: 15, kind: "bust" },
+      { x: -82, z: 46, seed: 16, kind: "figure" },
+      { x: 66, z: 68, seed: 17, kind: "torso" },
+      { x: 196, z: 88, seed: 18, kind: "figure" },
+      { x: -112, z: 154, seed: 19, kind: "laocoon" },
+      { x: 124, z: 150, seed: 20, kind: "bust" },
+    ];
+    objects.sort((a, b) => a.x + a.z - (b.x + b.z));
+    for (const item of objects) cadDrawMuseumSculpture(item.x, item.z, item.seed, item.kind, t);
+
+    const exitA = projectRoom(-54, 220, 0);
+    const exitB = projectRoom(54, 220, 0);
+    cadDashLine(exitA.x, exitA.y, exitB.x, exitB.y, 10, 8, 2, lineInk);
+  }
+
+  function cadDrawMuseumBackPainting(cx, cy, w, h, seed) {
+    const lineInk = cadMuseumLineInk();
+    const z = -191;
+    const frame = [
+      projectRoom(cx - w * 0.5, z, cy),
+      projectRoom(cx + w * 0.5, z, cy),
+      projectRoom(cx + w * 0.5, z, cy + h),
+      projectRoom(cx - w * 0.5, z, cy + h),
+    ];
+    cadFillPolygon(frame, colorMode === "mono" ? 255 : [172, 138, 78]);
+    cadPolygon(frame, 2, false, lineInk);
+    const inner = [
+      projectRoom(cx - w * 0.5 + 6, z - 1, cy + 7),
+      projectRoom(cx + w * 0.5 - 6, z - 1, cy + 7),
+      projectRoom(cx + w * 0.5 - 6, z - 1, cy + h - 7),
+      projectRoom(cx - w * 0.5 + 6, z - 1, cy + h - 7),
+    ];
+    cadFillPolygon(inner, cadPaintingInk(seed));
+    cadPolygon(inner, 1, false, lineInk);
+    for (let i = 0; i < 8; i += 1) {
+      const y = cy + 12 + hash2(seed, i, 901) * (h - 24);
+      const a = projectRoom(cx - w * 0.42, z - 2, y);
+      const b = projectRoom(cx + w * 0.42, z - 2, y + (hash2(seed, i, 902) - 0.5) * 18);
+      cadLine(a.x, a.y, b.x, b.y, 1, cadPaintingMarkInk(seed + i));
+    }
+  }
+
+  function cadDrawMuseumSidePainting(x, z, w, h, seed, side) {
+    const lineInk = cadMuseumLineInk();
+    const y = 44 + hash2(seed, z, 903) * 26;
+    const pts = [
+      projectRoom(x, z - w * 0.5, y),
+      projectRoom(x, z + w * 0.5, y),
+      projectRoom(x, z + w * 0.5, y + h),
+      projectRoom(x, z - w * 0.5, y + h),
+    ];
+    cadFillPolygon(pts, colorMode === "mono" ? 255 : [162, 130, 74]);
+    cadPolygon(pts, 1, false, lineInk);
+    const inset = 4 * side;
+    const inner = [
+      projectRoom(x + inset, z - w * 0.5 + 5, y + 6),
+      projectRoom(x + inset, z + w * 0.5 - 5, y + 6),
+      projectRoom(x + inset, z + w * 0.5 - 5, y + h - 6),
+      projectRoom(x + inset, z - w * 0.5 + 5, y + h - 6),
+    ];
+    cadFillPolygon(inner, cadPaintingInk(seed));
+    cadPolygon(inner, 1, false, lineInk);
+  }
+
+  function cadDrawMuseumSculpture(x, z, seed, kind, t) {
+    const lineInk = cadMuseumLineInk();
+    cadRoomBox(x, z, 54, 38, 26, cadMuseumStoneInk(), cadMuseumSideInk(), cadMuseumPlazaInk(), lineInk);
+    const p = projectRoom(x, z, 28);
+    const s = viewScale * (0.72 + hash2(seed, kind.length, 904) * 0.18);
+    const sway = Math.sin(t * 0.22 + seed) * 1.2 * viewScale;
+    if (kind === "bust") {
+      cadEllipse(p.x, p.y - 40 * s, 11 * s, 15 * s, false, 2, lineInk);
+      cadLine(p.x - 7 * s, p.y - 24 * s, p.x - 15 * s, p.y - 2 * s, 3, lineInk);
+      cadLine(p.x + 7 * s, p.y - 24 * s, p.x + 15 * s, p.y - 2 * s, 3, lineInk);
+      cadEllipse(p.x, p.y - 6 * s, 22 * s, 9 * s, false, 1, lineInk);
+    } else if (kind === "torso") {
+      cadLine(p.x, p.y - 72 * s, p.x - 14 * s + sway, p.y - 30 * s, 5, lineInk);
+      cadLine(p.x - 14 * s + sway, p.y - 30 * s, p.x - 4 * s, p.y + 2 * s, 4, lineInk);
+      cadLine(p.x + 2 * s, p.y - 70 * s, p.x + 16 * s + sway, p.y - 31 * s, 5, lineInk);
+      cadLine(p.x + 16 * s + sway, p.y - 31 * s, p.x + 5 * s, p.y + 2 * s, 4, lineInk);
+      cadLine(p.x - 20 * s, p.y - 60 * s, p.x - 38 * s, p.y - 38 * s, 2, lineInk);
+      cadLine(p.x + 20 * s, p.y - 58 * s, p.x + 38 * s, p.y - 76 * s, 2, lineInk);
+    } else if (kind === "laocoon") {
+      cadDrawStatueHuman(p.x, p.y, 0.78 * s, true);
+      const serpent = [];
+      for (let i = 0; i <= 18; i += 1) {
+        const u = i / 18;
+        serpent.push({
+          x: p.x + (-36 + u * 72) * s,
+          y: p.y + (-20 - Math.sin(u * Math.PI * 2.2 + seed) * 18 - u * 9) * s,
+        });
+      }
+      cadPolyline(serpent, 2, false, lineInk);
+    } else {
+      cadDrawStatueHuman(p.x, p.y, 0.82 * s, true);
+    }
+  }
+
+  function cadRoomBox(x, z, w, d, h, wallInk = null, sideInk = null, topInk = null, lineInk = 0) {
+    const p0 = projectRoom(x - w / 2, z - d / 2, 0);
+    const p1 = projectRoom(x + w / 2, z - d / 2, 0);
+    const p2 = projectRoom(x + w / 2, z + d / 2, 0);
+    const p3 = projectRoom(x - w / 2, z + d / 2, 0);
+    const t0 = projectRoom(x - w / 2, z - d / 2, h);
+    const t1 = projectRoom(x + w / 2, z - d / 2, h);
+    const t2 = projectRoom(x + w / 2, z + d / 2, h);
+    const t3 = projectRoom(x - w / 2, z + d / 2, h);
+    if (topInk !== null) cadFillPolygon([t0, t1, t2, t3], topInk);
+    if (wallInk !== null) cadFillPolygon([t1, p1, p2, t2], wallInk);
+    if (sideInk !== null) cadFillPolygon([t3, t2, p2, p3], sideInk);
+    cadPolygon([t0, t1, t2, t3], 1, false, lineInk);
+    cadPolygon([t1, p1, p2, t2], 1, false, lineInk);
+    cadPolygon([t3, t2, p2, p3], 1, false, lineInk);
+    cadLine(t0.x, t0.y, p0.x, p0.y, 1, lineInk);
+    cadLine(t1.x, t1.y, p1.x, p1.y, 1, lineInk);
+    cadLine(t2.x, t2.y, p2.x, p2.y, 1, lineInk);
+    cadLine(t3.x, t3.y, p3.x, p3.y, 1, lineInk);
+  }
+
+  function cadPaintingInk(seed) {
+    if (colorMode === "mono") return 255;
+    const palette = [
+      [95, 112, 74],
+      [132, 98, 72],
+      [84, 118, 136],
+      [160, 146, 94],
+      [118, 90, 128],
+    ];
+    return palette[Math.floor(hash2(seed, seed * 2, 905) * palette.length) % palette.length];
+  }
+
+  function cadPaintingMarkInk(seed) {
+    if (colorMode === "mono") return 0;
+    const palette = [
+      [52, 58, 42],
+      [216, 204, 148],
+      [142, 58, 48],
+      [58, 82, 138],
+      [232, 230, 206],
+    ];
+    return palette[Math.floor(hash2(seed, seed * 3, 906) * palette.length) % palette.length];
+  }
+
   function cadDrawTropicalJuice(x, z, t) {
     const p = projectRoom(x, z, 54);
     const s = viewScale;
@@ -4512,6 +6514,27 @@
     if (wallInk !== null) cadFillPolygon([t1, p1, p2, t2], wallInk);
     if (sideInk !== null) cadFillPolygon([t3, t2, p2, p3], sideInk);
     cadPolygon([t0, t1, t2, t3], 2, false, lineInk);
+    cadPolygon([t1, p1, p2, t2], 1, false, lineInk);
+    cadPolygon([t3, t2, p2, p3], 1, false, lineInk);
+    cadLine(t0.x, t0.y, p0.x, p0.y, 1, lineInk);
+    cadLine(t1.x, t1.y, p1.x, p1.y, 1, lineInk);
+    cadLine(t2.x, t2.y, p2.x, p2.y, 1, lineInk);
+    cadLine(t3.x, t3.y, p3.x, p3.y, 1, lineInk);
+  }
+
+  function cadIsoBoxAtY(x, z, w, d, y, h, wallInk = null, sideInk = null, topInk = null, lineInk = 0) {
+    const p0 = project(x - w / 2, z - d / 2, y);
+    const p1 = project(x + w / 2, z - d / 2, y);
+    const p2 = project(x + w / 2, z + d / 2, y);
+    const p3 = project(x - w / 2, z + d / 2, y);
+    const t0 = project(x - w / 2, z - d / 2, y + h);
+    const t1 = project(x + w / 2, z - d / 2, y + h);
+    const t2 = project(x + w / 2, z + d / 2, y + h);
+    const t3 = project(x - w / 2, z + d / 2, y + h);
+    if (topInk !== null) cadFillPolygon([t0, t1, t2, t3], topInk);
+    if (wallInk !== null) cadFillPolygon([t1, p1, p2, t2], wallInk);
+    if (sideInk !== null) cadFillPolygon([t3, t2, p2, p3], sideInk);
+    cadPolygon([t0, t1, t2, t3], 1, false, lineInk);
     cadPolygon([t1, p1, p2, t2], 1, false, lineInk);
     cadPolygon([t3, t2, p2, p3], 1, false, lineInk);
     cadLine(t0.x, t0.y, p0.x, p0.y, 1, lineInk);
@@ -5817,6 +7840,22 @@
     return distance(x, z, door.x, door.z) < radius;
   }
 
+  function museumDoor() {
+    return { x: MUSEUM.x - 2, z: MUSEUM.z + MUSEUM.d / 2 + 56 };
+  }
+
+  function insideMuseum(x, z, padding = 0) {
+    return (
+      Math.abs(x - MUSEUM.x) < MUSEUM.w * 0.5 + padding &&
+      Math.abs(z - MUSEUM.z) < MUSEUM.d * 0.5 + padding
+    );
+  }
+
+  function nearMuseumDoor(x, z, radius = 56) {
+    const door = museumDoor();
+    return distance(x, z, door.x, door.z) < radius;
+  }
+
   function seaNoize1(value, t = 0, salt = 0) {
     const x = value + t;
     const i = Math.floor(x);
@@ -5901,6 +7940,246 @@
       d += strength * Math.exp(-q * q * 1.8);
     }
     return clamp(d, 0, 0.96);
+  }
+
+  function buildStageMurmurLines() {
+    const make = (context, family, subjects, endings) => {
+      const lines = [];
+      for (let s = 0; s < subjects.length; s += 1) {
+        for (let e = 0; e < endings.length; e += 1) {
+          lines.push({
+            family,
+            place: context,
+            key: `${context}:${family}:${s}:${e}`,
+            text: `${subjects[s]}${endings[e]}`,
+          });
+        }
+      }
+      return lines;
+    };
+
+    return {
+      ja: {
+        forest: make("forest", "森", [
+          "湿った根のあいだで、",
+          "青い花の高さで、",
+          "石橋の下から、",
+          "ラオコーンの蛇の輪郭に、",
+          "苔の上に落ちた白い光が、",
+          "ヤナアリスの森の奥で、",
+        ], [
+          "誰かの帰り道だけが先に乾いている。",
+          "同じ名前を何度も聞き返している。",
+          "水ではなく記憶のほうがゆっくり流れている。",
+          "自分の影だけが別の季節に立っている。",
+          "息を止めると、木々の数が少し増える気がする。",
+        ]),
+        sea: make("sea", "海", [
+          "波打ち際の斜めの線で、",
+          "丘から海を振り返ると、",
+          "白い建物の窓に、",
+          "貝殻の小さな影のそばで、",
+          "遠い波頭だけが、",
+          "ヤナアリスの海の上に、",
+        ], [
+          "まだ渡していない手紙の白さが光っている。",
+          "海は返事をせず、同じ問いを細かく砕いている。",
+          "ここへ来る前の部屋の匂いが混ざっている。",
+          "足跡が消える前に、誰かの名前だけ残る。",
+          "遠くほど静かで、近くほど忘れられない。",
+        ]),
+        burnt: make("burnt", "焼け野原", [
+          "焼け焦げた建物の梁の下で、",
+          "黒い灰が靴裏に貼りつくたび、",
+          "倒れた人影の向こう側で、",
+          "まだ消えない炎のそばで、",
+          "煙が空を低く押し戻す場所で、",
+          "壁だったものの輪郭に、",
+          "焼けた畳の匂いの中で、",
+          "名前を呼ぶ声が灰になったあと、",
+          "暗い空の下で、",
+        ], [
+          "ここが野原になる前にあった部屋の数を数えてしまう。",
+          "誰かが起き上がるのを待っている自分だけが、まだ歩いている。",
+          "火は出来事ではなく、思い出すたびに始まる時刻のように揺れている。",
+          "黒くなった地面のほうが、白い紙より正確に過去を書いている。",
+          "目をそらした場所ほど、煙の形になってこちらへ戻ってくる。",
+          "体の形をした沈黙が、道の両側に横たわっている。",
+          "助けを呼ぶ前の息だけが、いつまでも喉に残っている。",
+        ]),
+        ruins: make("ruins", "廃墟", [
+          "崩れた回廊の柱に、",
+          "割れた窓の白さの奥で、",
+          "中庭だった四角のなかに、",
+          "壁だけが残った部屋で、",
+          "落ちた石材の影が、",
+          "廃墟の空へ抜ける穴から、",
+        ], [
+          "暮らしていた人の歩幅だけがまだ残っている。",
+          "建物は壊れてから、自分の内部を初めて見せている。",
+          "ここでは忘却のほうが建築に近い形をしている。",
+          "ひび割れは傷ではなく、時間が通った通路なのかもしれない。",
+          "窓のない壁ほど遠くを見ている。",
+        ]),
+        theater: make("theater", "劇場", [
+          "舞台の上に置かれた小さな舞台で、",
+          "幕の影が役者の肩にかかると、",
+          "客席のない暗がりから、",
+          "古い台詞が床板に沈むたび、",
+          "照明の輪が少しずれると、",
+          "誰かの出番を待つ沈黙が、",
+        ], [
+          "わたしの過去を代わりに演じているように見える。",
+          "声だけが先に死んで、身体はまだ拍手を待っている。",
+          "名作の言葉ほど、言った人間から離れて歩き出す。",
+          "ここでは本当のことも、嘘の姿勢で立たなければならない。",
+          "幕が上がる前から、終わったあとの匂いがしている。",
+        ]),
+        museum: make("museum", "美術館", [
+          "白い展示室の奥で、",
+          "額縁の金色の線に、",
+          "彫刻の肩の欠けた部分で、",
+          "絵の具の暗い緑の中に、",
+          "台座の冷たい影が、",
+          "ガラスの反射のこちら側で、",
+        ], [
+          "森で拾えなかった記憶が、別の形で展示されている。",
+          "動かないものほど、こちらを長く見ている気がする。",
+          "誰かが保存したかった沈黙だけが、まだ新しい。",
+          "美しさは逃げ場ではなく、見なかったものを置く部屋なのかもしれない。",
+          "像の白さの奥に、焼けた場所の黒が薄く透けている。",
+        ]),
+        inn: make("inn", "宿", [
+          "湯気の奥の部屋で、",
+          "畳の目を数えていると、",
+          "暖簾の向こうの明るさに、",
+          "内湯の水面で、",
+          "古い鍵の重さが、",
+        ], [
+          "昔泊まらなかった宿の記憶が先に眠っている。",
+          "体だけが少し遅れて温かくなる。",
+          "誰かに呼ばれた名前の間違いまで、ここでは正しく聞こえる。",
+          "帰る場所は部屋ではなく、湯気がほどける速度なのかもしれない。",
+        ]),
+        seaHouse: make("seaHouse", "白い建物", [
+          "冷たい果汁の匂いに、",
+          "グラスの中の氷が鳴るたび、",
+          "白い壁の反射で、",
+          "海から来た風が、",
+          "ストローの赤い線だけが、",
+        ], [
+          "まだ話していない夏が混ざっている。",
+          "飲まれなかった時間が小さく溶けていく。",
+          "外の波より、室内の沈黙のほうが深くなる。",
+          "誰かを待っていた午後の温度を思い出す。",
+        ]),
+      },
+      en: {
+        forest: make("forest", "forest", [
+          "Between the damp roots, ",
+          "At the height of the blue flowers, ",
+          "From beneath the stone bridge, ",
+          "Along the coil of Laocoon's snakes, ",
+          "Deep inside Yanaarisu Forest, ",
+        ], [
+          "only the path home has dried before me.",
+          "the forest keeps asking my name back.",
+          "memory, not water, seems to be moving slowly.",
+          "my shadow stands in a different season.",
+          "if I hold my breath, the number of trees increases.",
+        ]),
+        sea: make("sea", "sea", [
+          "On the diagonal line of the shore, ",
+          "Looking back from the hill, ",
+          "In the window of the white building, ",
+          "Beside the tiny shadow of a shell, ",
+          "Across Yanaarisu Sea, ",
+        ], [
+          "an unsent letter keeps its brightness.",
+          "the sea gives no answer; it breaks the question into foam.",
+          "the smell of an earlier room is mixed into the wind.",
+          "a name remains just before the footprints vanish.",
+          "the farther it is, the quieter it becomes.",
+        ]),
+        burnt: make("burnt", "burnt field", [
+          "Under the charred beams of a building, ",
+          "Whenever black ash sticks to my soles, ",
+          "Beyond the fallen silhouettes, ",
+          "Beside a flame that refuses to end, ",
+          "Where smoke presses the sky downward, ",
+          "In the outline of what used to be a wall, ",
+          "After the voice calling my name turns to ash, ",
+        ], [
+          "I count the rooms that existed before this became a field.",
+          "only the part of me waiting for someone to rise keeps walking.",
+          "fire feels less like an event than a time that begins whenever I remember it.",
+          "the black ground writes the past more accurately than paper.",
+          "the places I looked away from return in the shape of smoke.",
+          "silence with the shape of bodies lies on both sides of the road.",
+        ]),
+        ruins: make("ruins", "ruins", [
+          "On the columns of the collapsed arcade, ",
+          "Behind the whiteness of a broken window, ",
+          "Inside the square that used to be a courtyard, ",
+          "In a room with only walls left, ",
+          "Through the hole opening into the ruined sky, ",
+        ], [
+          "only the stride of the people who lived here remains.",
+          "after breaking, the building shows its interior for the first time.",
+          "forgetting has become something close to architecture.",
+          "a crack may be the path taken by time.",
+          "walls without windows seem to look the farthest.",
+        ]),
+        theater: make("theater", "theater", [
+          "On the small stage placed on the stage, ",
+          "When the curtain shadow touches an actor's shoulder, ",
+          "From the darkness without an audience, ",
+          "Whenever an old line sinks into the floorboards, ",
+          "When the circle of light shifts, ",
+        ], [
+          "someone seems to perform my past in my place.",
+          "the voice dies first, while the body still waits for applause.",
+          "famous words begin walking away from the person who spoke them.",
+          "even the truth must stand here in the posture of a lie.",
+          "before the curtain rises, the room already smells of after.",
+        ]),
+        museum: make("museum", "museum", [
+          "At the back of the white gallery, ",
+          "In the gold line of a frame, ",
+          "Where a sculpture's shoulder is broken, ",
+          "Inside the painting's dark green, ",
+          "On this side of the glass reflection, ",
+        ], [
+          "the memory I failed to pick up in the forest is displayed in another form.",
+          "the motionless things seem to watch me longest.",
+          "only the silence someone wanted to preserve is still new.",
+          "beauty may be a room for what I refused to see.",
+          "through the statue's white, the black of the burnt place faintly shows.",
+        ]),
+        inn: make("inn", "inn", [
+          "In the room beyond the steam, ",
+          "While I count the tatami lines, ",
+          "In the light past the curtain, ",
+          "On the surface of the inner bath, ",
+        ], [
+          "the memory of an inn I never stayed in falls asleep first.",
+          "my body becomes warm a moment too late.",
+          "even the wrong version of my name sounds correct here.",
+          "home may be the speed at which steam comes undone.",
+        ]),
+        seaHouse: make("seaHouse", "white building", [
+          "In the smell of cold fruit juice, ",
+          "Whenever the ice in the glass rings, ",
+          "In the reflection of the white wall, ",
+          "When the wind from the sea enters, ",
+        ], [
+          "an unsaid summer is mixed in.",
+          "undrunk time melts quietly.",
+          "the silence inside grows deeper than the waves outside.",
+          "I remember the temperature of an afternoon spent waiting.",
+        ]),
+      },
+    };
   }
 
   function onScreen(p, margin = 0) {
